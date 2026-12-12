@@ -1,0 +1,17 @@
+# Render Blueprint for the public web demo (free tier). In Render: New -> Blueprint,
+# pick this repo, then fill in the three keys when asked. Limits come from the Dockerfile.
+services:
+  - type: web
+    name: talent-market-scout
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/status
+    autoDeploy: true
+    envVars:
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: ADZUNA_APP_ID
+        sync: false
+      - key: ADZUNA_APP_KEY
+        sync: false

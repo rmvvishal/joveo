@@ -142,7 +142,9 @@ server start (`ADZUNA_GLOBAL_MAX_CALLS`), 10 live runs a day (`DEMO_DAILY_RUNS`)
 gap between runs from the same visitor. The two sample runs can always be opened instantly
 with no API calls. Keys are set as the host's secrets, never baked into the image.
 
-To deploy on Hugging Face Spaces: create a Space with the **Docker** SDK, add
+To deploy on Render (free): New → Blueprint → pick this repo; `render.yaml` sets it up and asks for the three keys.
+
+To deploy on Hugging Face Spaces (Docker Spaces need a PRO account): create a Space with the **Docker** SDK, add
 `GOOGLE_API_KEY`, `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` as Space secrets, then add a GitHub
 repository secret `HF_TOKEN` (a Hugging Face write token) and a repository variable
 `HF_SPACE` (e.g. `rmvvishal/talent-market-scout`). The workflow in
