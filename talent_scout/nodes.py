@@ -14,7 +14,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 from langgraph.config import get_store
 from langgraph.types import Send, interrupt
 
-from . import jobs_api, llm, prompts
+from . import claims, jobs_api, llm, prompts
 from .config import SETTINGS
 from .processing import (CONFIDENCE_RULES, compute_stats, canonical_skill, dedupe,
                          relevant_postings)
@@ -458,6 +458,7 @@ def write_brief(state: ScoutState) -> dict:
         except Exception as e:
             warnings.append(f"Brief writer failed ({type(e).__name__}); used a rule-based brief.")
     draft = draft or _fallback_draft(stats, req, _no_data_reason(state) if not stats.analysed_postings else "")
+    checked, repaired = _check_claims(draft, stats, req, warnings)
 
     # Attach numbers and confidence from the evidence, never from the model.
     insights = []
@@ -493,6 +494,7 @@ def write_brief(state: ScoutState) -> dict:
             postings_analysed=stats.analysed_postings, search_queries=state.get("search_queries", []),
             broaden_attempts=state.get("broaden_attempts", 0),
             api_calls=state.get("api_calls", 0), api_cache_hits=state.get("api_cache_hits", 0),
+            claims_checked=checked, claims_repaired=repaired,
             assumptions=list(dict.fromkeys(state.get("assumptions", []))),
             warnings=list(dict.fromkeys(state.get("warnings", []) + warnings)),
             confidence_rules=CONFIDENCE_RULES))
@@ -501,6 +503,49 @@ def write_brief(state: ScoutState) -> dict:
 
 
 MIN_SALARIES_FOR_BAND = 5
+
+
+def _check_claims(draft: BriefDraft, stats: MarketStats, req: HiringRequest,
+                  warnings: list[str]) -> tuple[int, int]:
+    """Validate every number the model wrote against the evidence it may draw on, in place.
+
+    An insight may only use numbers from the evidence item it cites; the summary and the
+    outlook reason may use any evidence. A text with an unsupported number is replaced by
+    the computed fact (cheaper and more reliable than asking the model again).
+    Returns (texts checked, texts repaired).
+    """
+    ev = {e.id: e for e in stats.evidence}
+    every = claims.allowed_numbers(e.fact for e in stats.evidence)
+    checked = repaired = 0
+
+    def check(text: str, allowed: list[float], what: str) -> bool:
+        nonlocal checked, repaired
+        checked += 1
+        bad = claims.unsupported(text, allowed)
+        if bad:
+            repaired += 1
+            warnings.append(f"{what} used number(s) not in the evidence ({', '.join(bad)}); "
+                            "replaced with the computed fact.")
+        return not bad
+
+    for i in draft.insights:
+        e = ev.get(i.evidence_id)
+        if e and not check(i.statement, claims.allowed_numbers([e.fact]), f"Insight on '{e.id}'"):
+            i.statement = e.fact
+    if stats.analysed_postings:
+        if not check(draft.summary, every, "Summary"):
+            draft.summary = (f"{stats.analysed_postings} relevant postings for {req.role} in "
+                             f"{req.location or req.country_code.upper()} were analysed. "
+                             + " ".join(ev[k].fact for k in ("recency", "pay_disclosure") if k in ev))
+        if not check(draft.hiring_outlook.reason, every, "Outlook reason"):
+            draft.hiring_outlook.reason = " ".join(ev[k].fact for k in ("volume", "recency") if k in ev)
+        sal = [ev[k].fact for k in ("salary", "pay_disclosure") if k in ev]
+        if not check(draft.salary_rationale, claims.allowed_numbers(sal), "Salary rationale"):
+            draft.salary_rationale = sal[0] if sal else "No usable salary data."
+        if not check(draft.title_rationale, claims.allowed_numbers(
+                [ev["titles"].fact] if "titles" in ev else []), "Title rationale"):
+            draft.title_rationale = ev["titles"].fact if "titles" in ev else "From the request."
+    return checked, repaired
 
 
 def _salary_note(status: str, n: int, model_note: str) -> str:

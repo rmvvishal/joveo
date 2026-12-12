@@ -9,3 +9,4 @@ venv/
 .scout_memory.db*
 .cache/
 *.pdf
+.scout_checkpoints.db*

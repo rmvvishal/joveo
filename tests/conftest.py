@@ -37,11 +37,13 @@ def make_postings(n: int, title="Data Analyst", seed=0, prefix="p"):
 class FakeLLM:
     """Answers ``llm.structured`` by schema type, and ``llm.with_tools`` with tool calls."""
 
-    def __init__(self, clear=True, vague_forever=False, brief_fails=False, no_tool_calls=False):
+    def __init__(self, clear=True, vague_forever=False, brief_fails=False, no_tool_calls=False,
+                 bad_numbers=False):
         self.clear = clear
         self.vague_forever = vague_forever
         self.brief_fails = brief_fails
         self.no_tool_calls = no_tool_calls
+        self.bad_numbers = bad_numbers
         self.calls: dict[str, int] = {}
 
     def structured(self, schema, messages):
@@ -74,8 +76,9 @@ class FakeLLM:
             if self.brief_fails:
                 raise ValueError("malformed output")
             return BriefDraft(
-                summary="Solid demand.",
-                insights=[{"evidence_id": "volume", "statement": "Many postings."},
+                summary="Demand grew 40% this quarter." if self.bad_numbers else "Solid demand.",
+                insights=[{"evidence_id": "volume", "statement":
+                           "999 postings were analysed." if self.bad_numbers else "Many postings."},
                           {"evidence_id": "salary", "statement": "Pay is X."},
                           {"evidence_id": "skill_1", "statement": "SQL leads."},
                           {"evidence_id": "made_up", "statement": "Hallucinated."}],

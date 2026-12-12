@@ -9,8 +9,11 @@
 
 from __future__ import annotations
 
+import sqlite3
+
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.store.memory import InMemoryStore
 
@@ -22,6 +25,12 @@ from .state import ScoutState
 _SERDE = JsonPlusSerializer(allowed_msgpack_modules=[
     (schemas.__name__, name) for name, obj in vars(schemas).items()
     if isinstance(obj, type) and issubclass(obj, schemas.BaseModel) and obj.__module__ == schemas.__name__])
+
+
+def sqlite_checkpointer(path: str) -> SqliteSaver:
+    """Checkpoints on disk: a paused run can be resumed after the process restarts."""
+    conn = sqlite3.connect(path, check_same_thread=False)  # FastAPI serves requests from a thread pool
+    return SqliteSaver(conn, serde=_SERDE)
 
 
 def build_graph(checkpointer=None, store=None):

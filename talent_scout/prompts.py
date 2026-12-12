@@ -60,8 +60,11 @@ For each posting, first judge relevance to the target role from its title, compa
   Data Analyst: "Analyst - Data & Reporting", "Senior Data Analyst", "Product Analyst" if the work
   is data analysis);
 - "adjacent": a related but different job (e.g. Business Analyst, Data Engineer, Data Scientist
-  for a Data Analyst search);
-- "off_target": a different profession, or a recruiter's or training ad, not a real vacancy.
+  or Data Governance / Data Management Analyst for a Data Analyst search). People managers and
+  directors of the function (e.g. "Software Engineering Manager", "Director, Software Engineering")
+  are adjacent unless the target role is itself a manager;
+- "off_target": a different profession, or not a real vacancy: recruiter, training or gig ads,
+  such as part-time "AI trainer" or "expert contributor" tasks that rate a model's code.
 Then list the concrete skills it requires or prefers: tools, technologies,
 languages, methods, certifications, and named domain skills (e.g. "SQL", "Power BI",
 "AutoCAD", "Stakeholder management"). Use the common canonical name
@@ -87,6 +90,8 @@ Write:
   "withheld" = no band can be advised, say pay data is too thin.
 - hiring_outlook: exactly one label with a one-line reason citing evidence. The data shows
   employer DEMAND only, not candidate supply: phrase the reason as what demand signals suggest.
+  The ad_age evidence (ads still open after 21+ days) is the closest fill-difficulty signal;
+  use it, but never claim talent is scarce or plentiful as an observed fact.
   * Favourable - plenty of talent relative to demand; standard pay is competitive
     (e.g. moderate posting volume, broad/common skills, many older postings still open).
   * Competitive - many employers chasing the same profile; pay and ad quality matter

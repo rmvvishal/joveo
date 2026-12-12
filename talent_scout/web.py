@@ -34,14 +34,15 @@ from pydantic import BaseModel
 from . import jobs_api, llm
 from .cli import make_store
 from .config import SETTINGS
-from .graph import build_graph
+from .graph import build_graph, sqlite_checkpointer
 from .runner import pending_interrupt
 from .state import initial_state
 
 log = logging.getLogger(__name__)
 
 app = FastAPI(title="Talent Market Scout")
-GRAPH = build_graph(store=make_store())  # one MemorySaver: paused runs live in this process
+# Paused runs are checkpointed to SQLite, so a resume still works after a server restart.
+GRAPH = build_graph(checkpointer=sqlite_checkpointer(SETTINGS.checkpoint_db), store=make_store())
 INDEX = (Path(__file__).parent / "static" / "index.html").read_text(encoding="utf-8")
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
 

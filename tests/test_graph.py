@@ -199,3 +199,20 @@ def test_salary_band_withheld_when_too_few_salaries(fake_llm, monkeypatch):
     band = result["brief"].recommendations.salary_band
     assert band.status == "withheld" and band.low is None and "too few for a band" in band.rationale
     assert "No band suggested" in result["brief_markdown"]
+
+
+def test_paused_run_survives_a_restart_with_sqlite_checkpoints(fake_llm, fake_jobs, tmp_path):
+    from langgraph.types import Command
+    from talent_scout.graph import sqlite_checkpointer
+    fake_llm(clear=False)
+    fake_jobs(per_call=60)
+    db = str(tmp_path / "ckpt.db")
+    cfg = {"configurable": {"thread_id": "restart"}}
+    first = build_graph(checkpointer=sqlite_checkpointer(db))
+    first.invoke(initial_state("Engineer, Texas"), cfg)
+    assert first.get_state(cfg).next  # paused at the clarifying question
+    del first  # "restart": a new process would build a fresh graph on the same file
+    second = build_graph(checkpointer=sqlite_checkpointer(db))
+    result = second.invoke(Command(resume=["Software", "Austin"]), cfg)
+    assert result["brief"].run_notes.answers_given == ["Software", "Austin"]
+    assert any(e.id == "ad_age" for e in result["stats"].evidence)

@@ -48,6 +48,8 @@ def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
             "- Every insight lists the posting ids behind it in brief.json; `postings.csv` is the full audit trail",
             f"- Search broadened {n.broaden_attempts} time(s); Adzuna API calls: {n.api_calls} "
             f"(+{n.api_cache_hits} pages from cache)",
+            f"- Numbers checked: {n.claims_checked} model-written texts checked against the evidence, "
+            f"{n.claims_repaired} replaced with the computed fact",
             "- Queries: " + ("; ".join(f"`{q}`" for q in n.search_queries) or "none")]
     if n.questions_asked:
         out.append("- Clarifying questions:")

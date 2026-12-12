@@ -225,6 +225,8 @@ def compute_stats(
     dates = [d for d in (_parse_date(p.created) for p in analysed) if d]
     last7 = sum(1 for d in dates if (today - d).days <= 7)
     last30 = sum(1 for d in dates if (today - d).days <= 30)
+    ages = [(today - d).days for d in dates]
+    old21 = sum(1 for a in ages if a >= 21)
     employers = Counter(p.company for p in analysed if p.company and p.company != "Unknown")
     titles = Counter(p.title.strip() for p in analysed)
     remote = sum(1 for p in analysed if re.search(r"\b(remote|hybrid|work from home|wfh)\b",
@@ -270,6 +272,7 @@ def compute_stats(
         newest_posting=max(dates).isoformat() if dates else "",
         oldest_posting=min(dates).isoformat() if dates else "",
         posted_last_7_days=last7, posted_last_30_days=last30,
+        open_21_days_plus=old21, median_ad_age_days=statistics.median(ages) if ages else None,
         top_employers=employers.most_common(8), distinct_employers=len(employers),
         currency=cur, pay_period="year",
         salary_disclosed=disclosed, salary_disclosed_share=round(disclosed / n_an, 3) if n_an else 0.0,
@@ -288,6 +291,7 @@ def compute_stats(
         "remote": [p.id for p in analysed if re.search(r"\b(remote|hybrid|work from home|wfh)\b",
                                                         f"{p.title} {p.description}".lower())],
         "titles": [p.id for p in analysed if p.title.strip() == top_title],
+        "open21": [p.id for p in analysed if (d := _parse_date(p.created)) and (today - d).days >= 21],
     }
     stats.evidence = build_evidence(stats, ids)
     return stats, warnings
@@ -341,6 +345,14 @@ def build_evidence(s: MarketStats, ids: Optional[dict] = None) -> list[EvidenceI
             id=f"skill_{i + 1}", n_postings=sk.postings, confidence=confidence_for(sk.postings),
             posting_ids=sk.posting_ids,
             fact=f"'{sk.skill}' is requested in {sk.postings} of {n} postings ({_pct(sk.share)})."))
+    if s.median_ad_age_days is not None:
+        # Long-open ads are the only fill-difficulty signal in posting data. It is a proxy:
+        # candidate supply (applicants, profiles) is not observed.
+        ev.append(EvidenceItem(
+            id="ad_age", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("open21", []),
+            fact=f"{s.open_21_days_plus} of {n} postings ({_pct(s.open_21_days_plus / n)}) were first posted "
+                 f"21 or more days ago and are still listed; the median ad is {s.median_ad_age_days:g} days old. "
+                 "Ads that stay open longer suggest roles that are slower to fill."))
     if s.top_titles:
         ev.append(EvidenceItem(
             id="titles", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("titles", []),

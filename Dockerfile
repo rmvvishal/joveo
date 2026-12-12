@@ -21,7 +21,8 @@ ENV PORT=7860 \
     DEMO_DAILY_RUNS=10 \
     DEMO_IP_COOLDOWN_SECONDS=120 \
     ADZUNA_CACHE_DIR=/tmp/adzuna-cache \
-    MEMORY_DB=/tmp/scout_memory.db
+    MEMORY_DB=/tmp/scout_memory.db \
+    CHECKPOINT_DB=/tmp/scout_checkpoints.db
 
 EXPOSE 7860
 CMD ["sh", "-c", "uvicorn talent_scout.web:app --host 0.0.0.0 --port ${PORT}"]

@@ -145,6 +145,8 @@ class MarketStats(BaseModel):
     oldest_posting: str = ""
     posted_last_7_days: int = 0
     posted_last_30_days: int = 0
+    open_21_days_plus: int = 0      # ads first posted 21+ days ago and still listed
+    median_ad_age_days: Optional[float] = None
     top_employers: list[tuple[str, int]] = Field(default_factory=list)
     distinct_employers: int = 0
     currency: str = ""
@@ -234,6 +236,8 @@ class RunNotes(BaseModel):
     broaden_attempts: int
     api_calls: int = 0
     api_cache_hits: int = 0
+    claims_checked: int = 0          # model texts whose numbers were checked against evidence
+    claims_repaired: int = 0         # ... and replaced because a number wasn't in the evidence
     assumptions: list[str]
     warnings: list[str]
     confidence_rules: str
@@ -246,6 +250,9 @@ class MarketBrief(BaseModel):
     insights: list[Insight]
     recommendations: Recommendations
     hiring_outlook: OutlookDraft
-    outlook_basis: str = ("Based on advertised demand only (posting volume, recency, employer spread, "
-                          "pay). Candidate supply is not measured, so scarcity is inferred, not observed.")
+    outlook_basis: str = (
+        "Based on employer demand (posting volume, recency, employer spread, pay) and how long ads stay "
+        "open, a proxy for fill difficulty. Candidate supply (applicants, available profiles) is not "
+        "measured, because no free source covers it, so scarcity is inferred, not observed. Check a supply "
+        "source such as LinkedIn Talent Insights or a job board's resume database before quoting scarcity.")
     run_notes: RunNotes

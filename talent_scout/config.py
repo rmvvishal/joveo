@@ -42,6 +42,7 @@ class Settings:
     demo_daily_runs: int = _int("DEMO_DAILY_RUNS", 0)          # live runs per day, all visitors
     demo_ip_cooldown_s: int = _int("DEMO_IP_COOLDOWN_SECONDS", 0)  # gap between runs per visitor
     memory_db: str = os.getenv("MEMORY_DB", ".scout_memory.db")
+    checkpoint_db: str = os.getenv("CHECKPOINT_DB", ".scout_checkpoints.db")
     # Retry budgets used by graph routing.
     max_broaden_retries: int = 2
     max_clarify_rounds: int = 2
