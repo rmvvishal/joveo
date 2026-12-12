@@ -15,6 +15,7 @@ COPY --chown=user samples ./samples
 
 # Public-demo safeguards: a small free Adzuna quota must survive strangers.
 ENV PORT=7860 \
+    LLM_FALLBACK_MODEL=google_genai:gemini-3.5-flash-lite \
     ADZUNA_MAX_CALLS=3 \
     ADZUNA_GLOBAL_MAX_CALLS=8 \
     DEMO_DAILY_RUNS=10 \

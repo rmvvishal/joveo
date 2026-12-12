@@ -34,3 +34,16 @@ def test_web_samples_and_demo_limits(fake_llm, fake_jobs, tmp_path, monkeypatch,
     assert c.post("/api/runs", json={"request": "Data Analyst, Bangalore"}).json()["status"] == "done"
     r = c.post("/api/runs", json={"request": "Data Analyst, Bangalore"})
     assert r.status_code == 429 and "limit" in r.json()["detail"]
+
+
+def test_web_reports_llm_quota_errors_plainly(fake_llm, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    from talent_scout import llm, web
+
+    def quota(*a, **k):
+        raise RuntimeError("Error calling model (RESOURCE_EXHAUSTED): 429 You exceeded your current quota")
+    monkeypatch.setattr(llm, "structured", quota)
+    web.GUARD.runs_today = 0
+    r = TestClient(web.app).post("/api/runs", json={"request": "Data Analyst, Bangalore"})
+    assert r.status_code == 503 and "quota" in r.json()["detail"] and "sample" in r.json()["detail"]
+    assert "RESOURCE_EXHAUSTED" not in r.json()["detail"]

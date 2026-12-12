@@ -18,6 +18,7 @@ visitor, ADZUNA_GLOBAL_MAX_CALLS caps real Adzuna calls for the process.
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 import uuid
@@ -30,12 +31,14 @@ from fastapi.responses import HTMLResponse
 from langgraph.types import Command
 from pydantic import BaseModel
 
-from . import jobs_api
+from . import jobs_api, llm
 from .cli import make_store
 from .config import SETTINGS
 from .graph import build_graph
 from .runner import pending_interrupt
 from .state import initial_state
+
+log = logging.getLogger(__name__)
 
 app = FastAPI(title="Talent Market Scout")
 GRAPH = build_graph(store=make_store())  # one MemorySaver: paused runs live in this process
@@ -153,7 +156,7 @@ def start(body: StartBody, request: Request) -> dict:
     try:
         result = GRAPH.invoke(initial_state(body.request, body.user_id, body.review_plan), cfg)
     except Exception as e:
-        raise HTTPException(502, f"Run failed: {type(e).__name__}: {e}")
+        raise _run_failed(e)
     return _step(thread_id, result)
 
 
@@ -166,5 +169,15 @@ def resume(thread_id: str, body: ResumeBody) -> dict:
     try:
         result = GRAPH.invoke(Command(resume=body.value), cfg)
     except Exception as e:
-        raise HTTPException(502, f"Run failed: {type(e).__name__}: {e}")
+        raise _run_failed(e)
     return _step(thread_id, result)
+
+
+def _run_failed(e: Exception) -> HTTPException:
+    log.exception("run failed")
+    if llm.is_quota_error(e):
+        return HTTPException(503, "The AI model's free daily quota is used up, so a live run can't finish "
+                                  "right now. Please try again later, or open one of the recorded sample "
+                                  "runs, which show complete results.")
+    return HTTPException(502, f"The run failed ({type(e).__name__}). Please try again, or open one of "
+                              "the recorded sample runs.")

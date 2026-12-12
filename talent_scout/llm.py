@@ -32,10 +32,14 @@ def structured(schema: Type[T], messages: list[BaseMessage]) -> T:
     Pydantic schema (via tool calling / JSON mode). If validation fails, the
     call is retried up to 3 times, then the fallback model is tried.
     """
-    runnable = get_chat_model().with_structured_output(schema).with_retry(stop_after_attempt=3)
+    # Retry only malformed output (pydantic / parser errors are ValueErrors). A quota or rate
+    # limit error goes straight to the fallback model instead of spending more requests.
+    runnable = get_chat_model().with_structured_output(schema).with_retry(
+        stop_after_attempt=3, retry_if_exception_type=(ValueError,))
     if SETTINGS.llm_fallback_model:
         fallback = get_chat_model(SETTINGS.llm_fallback_model).with_structured_output(schema)
-        runnable = runnable.with_fallbacks([fallback.with_retry(stop_after_attempt=2)])
+        runnable = runnable.with_fallbacks([fallback.with_retry(
+            stop_after_attempt=2, retry_if_exception_type=(ValueError,))])
     result = runnable.invoke(messages)
     if isinstance(result, dict):  # some providers return a dict
         result = schema.model_validate(result)
@@ -46,4 +50,13 @@ def structured(schema: Type[T], messages: list[BaseMessage]) -> T:
 
 def with_tools(tools: list):
     """The chat model with tools bound, so it can emit tool calls."""
-    return get_chat_model().bind_tools(tools)
+    runnable = get_chat_model().bind_tools(tools)
+    if SETTINGS.llm_fallback_model:
+        runnable = runnable.with_fallbacks([get_chat_model(SETTINGS.llm_fallback_model).bind_tools(tools)])
+    return runnable
+
+
+def is_quota_error(e: BaseException) -> bool:
+    """True for provider quota / rate-limit errors (e.g. Gemini RESOURCE_EXHAUSTED, HTTP 429)."""
+    text = f"{type(e).__name__} {e}"
+    return any(k in text for k in ("RESOURCE_EXHAUSTED", "RateLimit", "rate limit", "quota", " 429"))
