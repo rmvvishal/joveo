@@ -1,98 +1,12 @@
 {
   "role": "Data Analyst",
   "location": "Bangalore",
-  "summary": "The Bangalore Data Analyst market shows steady activity with 58 relevant postings analysed from 51 distinct employers. Pay transparency remains low with only 10% of postings disclosing salary information.",
+  "summary": "The Data Analyst market in Bangalore shows steady activity with 51 relevant postings analysed across 45 distinct employers. Pay transparency is very low, with only 12% of postings disclosing salary information.",
   "insights": [
     {
-      "statement": "There is moderate market demand with 58 relevant postings analysed from 134 fetched after de-duplication.",
+      "statement": "Hiring momentum is moderate as 18 of 51 postings were posted in the last 7 days.",
       "confidence": "High",
-      "supporting_postings": 58,
-      "evidence_id": "volume",
-      "posting_ids": [
-        "5969568911",
-        "5983734064",
-        "5989783492",
-        "5987239980",
-        "5972370915",
-        "5982300432",
-        "5963066900",
-        "5964774530",
-        "6000805227",
-        "5972408749",
-        "5979238099",
-        "5995666089",
-        "6000804540",
-        "5996767200",
-        "5987233012",
-        "5988869393",
-        "5996252513",
-        "5997996462",
-        "5991319463",
-        "5986177203",
-        "5970531286",
-        "5994548741",
-        "5973111570",
-        "5990723811",
-        "5987462482",
-        "5964494066",
-        "5983333533",
-        "6000805333",
-        "5975254354",
-        "5963084588",
-        "5964782207",
-        "5963463980",
-        "5988869388",
-        "5993508417",
-        "5993596793",
-        "5972595057",
-        "5987835937",
-        "5986479610",
-        "5989786317",
-        "5993356835",
-        "5996255177",
-        "5984919007",
-        "5994272064",
-        "5998119869",
-        "5989225267",
-        "5989815714",
-        "5990446853",
-        "5964769841",
-        "5978634946",
-        "5966103129",
-        "5992075787",
-        "5962471661",
-        "5989790458",
-        "5999938052",
-        "5998138358",
-        "5982726002",
-        "5977346120",
-        "5974067219"
-      ],
-      "sources": [
-        {
-          "id": "5969568911",
-          "title": "Data Analyst",
-          "company": "Eurofins GSC IT DC",
-          "url": "https://www.adzuna.in/details/5969568911?utm_medium=api&utm_source=e209453e"
-        },
-        {
-          "id": "5983734064",
-          "title": "Data Analyst",
-          "company": "Smiths Detection",
-          "url": "https://www.adzuna.in/details/5983734064?utm_medium=api&utm_source=e209453e"
-        },
-        {
-          "id": "5989783492",
-          "title": "Data Analyst",
-          "company": "India’s first online school",
-          "url": "https://www.adzuna.in/details/5989783492?utm_medium=api&utm_source=e209453e"
-        }
-      ]
-    },
-    {
-      "statement": "Hiring momentum is steady, as 20 of 58 postings were posted in the last 7 days.",
-      "confidence": "High",
-      "supporting_postings": 58,
+      "supporting_postings": 51,
       "evidence_id": "recency",
       "posting_ids": [
         "6000805227",
@@ -110,8 +24,6 @@
         "5993356835",
         "5996255177",
         "5994272064",
-        "5998119869",
-        "5990446853",
         "5992075787",
         "5999938052",
         "5998138358"
@@ -138,9 +50,9 @@
       ]
     },
     {
-      "statement": "The market is distributed across 51 distinct employers, with the top 5 holding 11 of 58 postings.",
+      "statement": "Employer concentration is low across 45 distinct employers, where the top 5 hold 11 of 51 postings.",
       "confidence": "High",
-      "supporting_postings": 58,
+      "supporting_postings": 51,
       "evidence_id": "employers",
       "posting_ids": [
         "5969568911",
@@ -151,9 +63,9 @@
         "5964494066",
         "5963084588",
         "5988869388",
-        "5986479610",
         "5993356835",
-        "5978634946"
+        "5984919007",
+        "5998138358"
       ],
       "sources": [
         {
@@ -177,9 +89,9 @@
       ]
     },
     {
-      "statement": "Pay transparency is low, with only 6 of 58 postings disclosing pay.",
+      "statement": "Pay transparency is low, with only 6 of 51 postings disclosing pay.",
       "confidence": "High",
-      "supporting_postings": 58,
+      "supporting_postings": 51,
       "evidence_id": "pay_disclosure",
       "posting_ids": [
         "5987233012",
@@ -211,7 +123,7 @@
       ]
     },
     {
-      "statement": "The sample is small, but the annual pay median is INR 15.2 lakh with a middle 50% of INR 11.0 lakh to INR 20.9 lakh from 6 postings.",
+      "statement": "Based on a small sample, the annual pay median is INR 15.2 lakh, with the middle 50% spanning from INR 11.0 lakh to INR 20.9 lakh.",
       "confidence": "Low",
       "supporting_postings": 6,
       "evidence_id": "salary",
@@ -245,7 +157,7 @@
       ]
     },
     {
-      "statement": "The sample is small, but Power BI is requested in 6 of 58 postings.",
+      "statement": "Power BI is requested in a small sample of 6 of 51 postings.",
       "confidence": "Low",
       "supporting_postings": 6,
       "evidence_id": "skill_1",
@@ -277,11 +189,55 @@
           "url": "https://www.adzuna.in/details/5982726002?utm_medium=api&utm_source=e209453e"
         }
       ]
+    },
+    {
+      "statement": "16 of 51 postings were first posted 21 or more days ago and are still listed, which suggests some roles are slower to fill.",
+      "confidence": "High",
+      "supporting_postings": 51,
+      "evidence_id": "ad_age",
+      "posting_ids": [
+        "5969568911",
+        "5972370915",
+        "5963066900",
+        "5964774530",
+        "5972408749",
+        "5970531286",
+        "5973111570",
+        "5964494066",
+        "5963084588",
+        "5964782207",
+        "5963463980",
+        "5972595057",
+        "5965395340",
+        "5966103129",
+        "5962471661",
+        "5974067219"
+      ],
+      "sources": [
+        {
+          "id": "5969568911",
+          "title": "Data Analyst",
+          "company": "Eurofins GSC IT DC",
+          "url": "https://www.adzuna.in/details/5969568911?utm_medium=api&utm_source=e209453e"
+        },
+        {
+          "id": "5972370915",
+          "title": "Data Analyst",
+          "company": "Gururo",
+          "url": "https://www.adzuna.in/details/5972370915?utm_medium=api&utm_source=e209453e"
+        },
+        {
+          "id": "5963066900",
+          "title": "Data Analyst",
+          "company": "CertifyOS",
+          "url": "https://www.adzuna.in/details/5963066900?utm_medium=api&utm_source=e209453e"
+        }
+      ]
     }
   ],
   "recommendations": {
     "job_title": "Data Analyst",
-    "title_rationale": "Data Analyst is the most common title appearing 13 times in the postings.",
+    "title_rationale": "Data Analyst is the most common title, appearing 13 times in the postings.",
     "salary_band": {
       "currency": "INR",
       "period": "year",
@@ -291,28 +247,28 @@
       "based_on_postings": 6,
       "confidence": "Low",
       "status": "indicative",
-      "rationale": "Indicative only (Low confidence, 6 disclosed salaries): validate with another source before sharing with the client. Pay data is thin based on only 6 disclosures, so the salary band is indicative and needs validation."
+      "rationale": "Indicative only (Low confidence, 6 disclosed salaries): validate with another source before sharing with the client. Pay data is thin with only 6 postings disclosing salary, so the band of INR 11.0 lakh to INR 20.9 lakh is indicative only and needs validation."
     },
     "lead_skills": [
       "Power BI",
       "SQL",
-      "Python",
-      "Planview",
-      "PySpark",
-      "AWS"
+      "Artificial Intelligence",
+      "Data Analytics",
+      "Business Intelligence",
+      "Data Science"
     ]
   },
   "hiring_outlook": {
     "label": "Competitive",
-    "reason": "High employer demand is evident from 58 postings across 51 distinct employers, with 20 posted in the last 7 days."
+    "reason": "High posting volume with 51 relevant listings and 18 posted in the last 7 days indicates many employers chasing talent."
   },
-  "outlook_basis": "Based on advertised demand only (posting volume, recency, employer spread, pay). Candidate supply is not measured, so scarcity is inferred, not observed.",
+  "outlook_basis": "Based on employer demand (posting volume, recency, employer spread, pay) and how long ads stay open, a proxy for fill difficulty. Candidate supply (applicants, available profiles) is not measured, because no free source covers it, so scarcity is inferred, not observed. Check a supply source such as LinkedIn Talent Insights or a job board's resume database before quoting scarcity.",
   "run_notes": {
     "questions_asked": [],
     "answers_given": [],
     "postings_fetched": 134,
-    "postings_relevant": 58,
-    "postings_analysed": 58,
+    "postings_relevant": 51,
+    "postings_analysed": 51,
     "search_queries": [
       "data analyst | Bangalore | 30d",
       "business data analyst | Bangalore | 30d",
@@ -321,10 +277,12 @@
     "broaden_attempts": 0,
     "api_calls": 0,
     "api_cache_hits": 4,
+    "claims_checked": 10,
+    "claims_repaired": 0,
     "assumptions": [
-      "Assumed 'Bangalore' refers to the Bengaluru metropolitan area",
-      "Assumed country code 'in' based on the location Bangalore",
-      "Assumed currency INR as the standard currency for India, overriding user's global USD preference"
+      "Assumed 'Bangalore' = Bengaluru metro area",
+      "Assumed country code 'in' based on Bangalore",
+      "Assumed default currency INR for India"
     ],
     "warnings": [
       "Replayed the recorded searches from the local cache (no new API calls)."
