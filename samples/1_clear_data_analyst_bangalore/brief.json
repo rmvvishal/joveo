@@ -1,0 +1,88 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "summary": "Bangalore shows an active and highly fragmented hiring market for Data Analysts, with 86 analysed postings spread across 70 distinct employers. Recruitment activity is fresh, with 30 of 86 postings (35%) appearing within the last 7 days. Pay transparency is exceptionally low, with only 6 of 86 postings (7%) disclosing salary details.",
+  "insights": [
+    {
+      "statement": "Hiring activity is actively turning over, as 30 of 86 postings (35%) were posted in the last 7 days.",
+      "confidence": "High",
+      "supporting_postings": 86,
+      "evidence_id": "recency"
+    },
+    {
+      "statement": "Talent competition is widely dispersed across 70 distinct employers, with the top 5 accounting for just 14 of 86 postings (16%).",
+      "confidence": "High",
+      "supporting_postings": 86,
+      "evidence_id": "employers"
+    },
+    {
+      "statement": "Posting a clear salary range creates an advantage, given that only 6 of 86 postings (7%) disclose pay.",
+      "confidence": "High",
+      "supporting_postings": 86,
+      "evidence_id": "pay_disclosure"
+    },
+    {
+      "statement": "Reported pay shows an annual median of INR 15.2 lakh with the middle 50% spanning INR 11.0 lakh to INR 32.6 lakh across 6 postings with usable disclosed pay.",
+      "confidence": "Low",
+      "supporting_postings": 6,
+      "evidence_id": "salary"
+    },
+    {
+      "statement": "Core database capability remains a standard requirement, with 'SQL' requested in 6 of 86 postings (7%).",
+      "confidence": "High",
+      "supporting_postings": 6,
+      "evidence_id": "skill_4"
+    },
+    {
+      "statement": "Location flexibility is rarely advertised, as 0 of 86 postings (0%) mention remote, hybrid or work-from-home options.",
+      "confidence": "High",
+      "supporting_postings": 86,
+      "evidence_id": "work_mode"
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "title_rationale": "Data Analyst is the most common and standard title in this market, appearing in 13 postings.",
+    "salary_band": {
+      "currency": "INR",
+      "period": "year",
+      "low": 1100000.0,
+      "high": 3262500.0,
+      "median": 1525000.0,
+      "based_on_postings": 6,
+      "rationale": "Salary data is thin and carries Low confidence, based on only 6 postings with usable disclosed pay."
+    },
+    "lead_skills": [
+      "SQL",
+      "data modeling",
+      "data quality",
+      "Artificial Intelligence",
+      "Business Intelligence"
+    ]
+  },
+  "hiring_outlook": {
+    "label": "Competitive",
+    "reason": "With 70 distinct employers competing across 86 postings and 30 of 86 postings (35%) added in the last 7 days, employers are actively vying for the same talent pool."
+  },
+  "run_notes": {
+    "questions_asked": [],
+    "answers_given": [],
+    "postings_fetched": 134,
+    "postings_relevant": 86,
+    "postings_analysed": 86,
+    "search_queries": [
+      "data analyst | Bangalore | 30d",
+      "business data analyst | Bangalore | 30d",
+      "bi data analyst | Bangalore | 30d"
+    ],
+    "broaden_attempts": 0,
+    "api_calls": 4,
+    "api_cache_hits": 0,
+    "assumptions": [
+      "Assumed 'Bangalore' refers to Bengaluru, India",
+      "Assumed any seniority level and work mode"
+    ],
+    "warnings": [],
+    "confidence_rules": "Confidence is set by code from the number of postings behind each fact: High >= 30, Medium 10-29, Low < 10. A fact is downgraded one level when its sample covers under 40% of relevant postings (e.g. pay disclosed by few ads), and a skill mentioned in fewer than 5 postings is always Low."
+  }
+}
