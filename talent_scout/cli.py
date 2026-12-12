@@ -53,7 +53,10 @@ def main(argv=None) -> int:
             answers = []
             for q in payload["questions"]:
                 print(f"  ? {q}")
-                a = scripted.pop(0) if scripted else input("    > ").strip()
+                if args.answers is not None:  # non-interactive: never block on input()
+                    a = scripted.pop(0) if scripted else "no preference"
+                else:
+                    a = input("    > ").strip()
                 if args.answers is not None:
                     print(f"    > {a}")
                 answers.append(a)
