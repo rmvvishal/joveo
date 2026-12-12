@@ -2,8 +2,11 @@
 
 **Request:** Engineer, Texas
 
-**Agent asked:** Which engineering field are you targeting: software, mechanical, civil, electrical, or another specialization?  
+**Agent asked:** What role are you hiring for?  
 **User answered:** Software engineer
 
-**Agent asked:** Would you like to search across all of Texas, or focus on a specific metro area such as Austin, Dallas, or Houston?  
+**Agent asked:** Which kind of engineer: software, civil, mechanical, or something else?  
+**User answered:** Software
+
+**Agent asked:** Which part of Texas are you targeting, such as Austin, Dallas, Houston, or the whole state?  
 **User answered:** Austin

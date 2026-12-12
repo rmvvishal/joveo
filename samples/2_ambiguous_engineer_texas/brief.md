@@ -1,70 +1,74 @@
 # Talent Market Brief: Software Engineer, Austin
 
 ## Summary
-Software Engineer demand in Austin is robust and active, with 185 analysed postings distributed across 105 distinct employers. Hiring velocity is rapid, with 94 of 185 postings published within the last 7 days. Artificial Intelligence leads technical requirements, while compensation benchmarks center around a median annual salary of USD 165,000.
+The software engineer market in Austin shows solid engagement with 170 relevant postings analyzed from 98 distinct employers. Pay disclosure is low at only 20%, but disclosed salaries offer a competitive median annual pay of USD 165,000.
 
 ## Hiring outlook: **Competitive**
-With 105 distinct employers and 94 of 185 postings (51%) posted in the last 7 days, hiring teams face strong competition for candidates.
+High posting volume with 83 of 170 postings listed in the last 7 days indicates many employers chasing the same profile.
+
+_Based on advertised demand only (posting volume, recency, employer spread, pay). Candidate supply is not measured, so scarcity is inferred, not observed._
 
 ## Insights
 
-| # | Insight | Confidence | Postings |
-|---|---|---|---|
-| 1 | Hiring velocity is high, with 94 of 185 postings (51%) added in the last 7 days, requiring fast candidate engagement. | 🟢 High | 185 |
-| 2 | Talent demand is diversified across 105 distinct employers, though the top 5 hold 47 of 185 postings (25%), meaning candidates have multiple competing options. | 🟢 High | 185 |
-| 3 | Pay transparency is limited as only 36 of 185 postings (20%) disclose pay, allowing employers who state clear salaries to stand out. | 🟢 High | 185 |
-| 4 | Market compensation sits at a median annual pay of USD 165,000, with the middle 50% falling between USD 123,500 to USD 169,050 across 35 postings with usable disclosed pay. | 🟡 Medium | 35 |
-| 5 | Advanced technical skills are prized, with Artificial Intelligence requested in 34 of 185 postings (18%). | 🟢 High | 34 |
-| 6 | Location flexibility is infrequently advertised, with only 30 of 185 postings (16%) mentioning remote, hybrid or work-from-home options. | 🟢 High | 185 |
+| # | Insight | Confidence | Postings | Example sources |
+|---|---|---|---|---|
+| 1 | There is a solid baseline of demand with 170 relevant postings analyzed. | 🟢 High | 170 | [1](https://www.adzuna.com/land/ad/5996272974?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=96E9191A544DCEB7979027C4FDFF5A0AE27FFAC3) [2](https://www.adzuna.com/land/ad/5996272946?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=94B383DE8325A9C39CCF333A8B7EE119C0489865) [3](https://www.adzuna.com/land/ad/5975947797?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=552896D87FD9D60CFF2150A35E2C623E5F495EBB) |
+| 2 | Recruitment velocity is moderate, as 83 of 170 postings were posted in the last 7 days. | 🟢 High | 170 | [1](https://www.adzuna.com/land/ad/5996272974?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=96E9191A544DCEB7979027C4FDFF5A0AE27FFAC3) [2](https://www.adzuna.com/land/ad/5996272946?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=94B383DE8325A9C39CCF333A8B7EE119C0489865) [3](https://www.adzuna.com/land/ad/5994772344?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=C11A5FAE4B6AAFF39AF06DC56F21F5CA57700F16) |
+| 3 | Market share is spread across 98 distinct employers, with the top 5 holding 44 of 170 postings. | 🟢 High | 170 | [1](https://www.adzuna.com/land/ad/5996234281?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=6B23EBF7B3E6CA10ED4D4CC0117ACDF812452A3F) [2](https://www.adzuna.com/land/ad/5989973342?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=EFC2A2323786B7266FDF7ED056E9DC8A0D0A0D77) [3](https://www.adzuna.com/land/ad/5973283151?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=57C5002DEFA5F7C2E6857BECFF919DC50276F9E4) |
+| 4 | Pay transparency is limited since only 34 of 170 postings disclose pay. | 🟢 High | 170 | [1](https://www.adzuna.com/land/ad/5996272974?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=96E9191A544DCEB7979027C4FDFF5A0AE27FFAC3) [2](https://www.adzuna.com/land/ad/5996272946?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=94B383DE8325A9C39CCF333A8B7EE119C0489865) [3](https://www.adzuna.com/land/ad/5975947797?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=552896D87FD9D60CFF2150A35E2C623E5F495EBB) |
+| 5 | Compensation is competitive with an annual pay median of USD 165,000 based on 33 postings. | 🟡 Medium | 33 | [1](https://www.adzuna.com/land/ad/5996272974?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=96E9191A544DCEB7979027C4FDFF5A0AE27FFAC3) [2](https://www.adzuna.com/land/ad/5996272946?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=94B383DE8325A9C39CCF333A8B7EE119C0489865) [3](https://www.adzuna.com/land/ad/5975947797?se=pCjwygH28RGjyLJ-uMY-tA&utm_medium=api&utm_source=e209453e&v=552896D87FD9D60CFF2150A35E2C623E5F495EBB) |
+| 6 | Java is the leading technical requirement, appearing in 15 of 170 postings. | 🟡 Medium | 15 | [1](https://www.adzuna.com/details/5976263790?utm_medium=api&utm_source=e209453e) [2](https://www.adzuna.com/details/5979959432?utm_medium=api&utm_source=e209453e) [3](https://www.adzuna.com/details/5981925193?utm_medium=api&utm_source=e209453e) |
 
 ## Recommendations
-- **Job title:** Software Engineer. Software Engineer is the most prevalent title with 13 postings, offering maximum reach across candidates.
-- **Salary band:** USD 123,500 to USD 169,000 per year (median USD 165,000, from 35 postings). Salary evidence has Medium confidence based on 35 postings with usable disclosed pay, centering on a median of USD 165,000.
-- **Lead skills:** Artificial Intelligence, Full Stack Development, Java, Cloud Computing
+- **Job title:** Software Engineer. Software Engineer is the most common job title found in the postings.
+- **Salary band:** USD 126,200 to USD 169,000 per year (median USD 165,000, from 33 postings, Medium confidence). A salary band is recommended with a median annual pay of USD 165,000 and a middle 50% range of USD 126,225 to USD 169,050.
+- **Lead skills:** Java, .NET, C++, React, Linux, Python
 
 ### Most-requested skills
 
 | Skill | Postings | Share |
 |---|---|---|
-| Artificial Intelligence | 34 | 18% |
-| Full Stack Development | 17 | 9% |
-| Java | 15 | 8% |
-| Cloud Computing | 14 | 8% |
-| Elasticsearch | 12 | 6% |
-| .NET | 8 | 4% |
-| C++ | 8 | 4% |
-| APIs | 7 | 4% |
-| Python | 7 | 4% |
+| Java | 15 | 9% |
+| .NET | 8 | 5% |
+| C++ | 8 | 5% |
 | React | 7 | 4% |
+| Linux | 6 | 4% |
+| Python | 6 | 4% |
+| C | 5 | 3% |
+| TypeScript | 5 | 3% |
+| API | 4 | 2% |
+| C# | 4 | 2% |
 
 ### Top hiring employers
 
 | Employer | Postings |
 |---|---|
-| Charles Schwab | 13 |
 | Elastic | 12 |
+| Charles Schwab | 10 |
 | Oracle Corporation | 8 |
 | Oracle | 8 |
 | Capital One | 6 |
-| Amazon | 5 |
 | IBM | 4 |
+| Amazon | 4 |
 | DataAnnotation | 3 |
 
 ## Run notes
-- Postings: 185 fetched (deduplicated), 185 relevant, 185 analysed
-- Search broadened 0 time(s); Adzuna API calls: 4 (+0 pages from cache)
+- Postings: 185 fetched (deduplicated), 170 judged the target role and analysed; 15 adjacent-role and 0 off-target postings excluded after the model screened 185
+- Every insight lists the posting ids behind it in brief.json; `postings.csv` is the full audit trail
+- Search broadened 0 time(s); Adzuna API calls: 0 (+4 pages from cache)
 - Queries: `software engineer | Austin | 30d`; `software developer | Austin | 30d`; `full stack engineer | Austin | 30d`
 - Clarifying questions:
-  - Q: Which engineering field are you targeting: software, mechanical, civil, electrical, or another specialization?  
+  - Q: What role are you hiring for?  
     A: Software engineer
-  - Q: Would you like to search across all of Texas, or focus on a specific metro area such as Austin, Dallas, or Houston?  
+  - Q: Which kind of engineer: software, civil, mechanical, or something else?  
+    A: Software
+  - Q: Which part of Texas are you targeting, such as Austin, Dallas, Houston, or the whole state?  
     A: Austin
 - Assumptions:
-  - Assumed country is United States (us) based on Austin, Texas
-  - Assumed currency is USD matching US market
-  - Assumed any seniority level
-  - Assumed any work mode
+  - Assumed 'Austin' refers to the Austin metropolitan area
+  - Assumed currency is USD based on saved user preferences
 - Warnings:
+  - Replayed the recorded searches from the local cache (no new API calls).
   - 1 disclosed salaries were implausible after normalisation and were dropped.
-- Confidence is set by code from the number of postings behind each fact: High >= 30, Medium 10-29, Low < 10. A fact is downgraded one level when its sample covers under 40% of relevant postings (e.g. pay disclosed by few ads), and a skill mentioned in fewer than 5 postings is always Low.
+- Confidence is set by code from the number of postings behind each fact: High >= 30, Medium 10-29, Low < 10. For a skill, that is the postings that mention it. A salary figure is downgraded one level when disclosed pay covers under 40% of relevant postings, and no salary band is suggested from fewer than 5 disclosed salaries.
 - Source: Adzuna job postings API. Salaries exclude Adzuna's model-estimated values and are normalised to annual pay.
