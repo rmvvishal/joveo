@@ -1,0 +1,51 @@
+"""Render a MarketBrief as readable Markdown."""
+
+from __future__ import annotations
+
+from .processing import fmt_money
+from .schemas import MarketBrief, MarketStats
+
+_BADGE = {"High": "🟢 High", "Medium": "🟡 Medium", "Low": "🔴 Low"}
+
+
+def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
+    r = b.recommendations
+    sb = r.salary_band
+    out = [f"# Talent Market Brief: {b.role}, {b.location}", "", "## Summary", b.summary, "",
+           f"## Hiring outlook: **{b.hiring_outlook.label}**", b.hiring_outlook.reason, "",
+           "## Insights", "", "| # | Insight | Confidence | Postings |", "|---|---|---|---|"]
+    for i, ins in enumerate(b.insights, 1):
+        out.append(f"| {i} | {ins.statement} | {_BADGE[ins.confidence]} | {ins.supporting_postings} |")
+    band = (f"{fmt_money(sb.low, sb.currency)} to {fmt_money(sb.high, sb.currency)} per {sb.period} "
+            f"(median {fmt_money(sb.median, sb.currency)}, from {sb.based_on_postings} postings)"
+            if sb.median is not None else "Not enough disclosed pay to recommend a band.")
+    out += ["", "## Recommendations",
+            f"- **Job title:** {r.job_title}. {r.title_rationale}",
+            f"- **Salary band:** {band}. {sb.rationale}",
+            f"- **Lead skills:** {', '.join(r.lead_skills)}"]
+    if stats and stats.top_skills:
+        out += ["", "### Most-requested skills", "", "| Skill | Postings | Share |", "|---|---|---|"]
+        out += [f"| {s.skill} | {s.postings} | {round(s.share * 100)}% |" for s in stats.top_skills[:10]]
+    if stats and stats.top_employers:
+        out += ["", "### Top hiring employers", "", "| Employer | Postings |", "|---|---|"]
+        out += [f"| {e} | {c} |" for e, c in stats.top_employers[:8]]
+    n = b.run_notes
+    out += ["", "## Run notes",
+            f"- Postings: {n.postings_fetched} fetched (deduplicated), {n.postings_relevant} relevant, "
+            f"{n.postings_analysed} analysed",
+            f"- Search broadened {n.broaden_attempts} time(s)",
+            "- Queries: " + ("; ".join(f"`{q}`" for q in n.search_queries) or "none")]
+    if n.questions_asked:
+        out.append("- Clarifying questions:")
+        out += [f"  - Q: {q}  \n    A: {a}" for q, a in zip(n.questions_asked, n.answers_given)]
+    else:
+        out.append("- Clarifying questions: none (request was clear)")
+    if n.assumptions:
+        out.append("- Assumptions:")
+        out += [f"  - {a}" for a in n.assumptions]
+    if n.warnings:
+        out.append("- Warnings:")
+        out += [f"  - {w}" for w in n.warnings]
+    out += [f"- {n.confidence_rules}", "- Source: Adzuna job postings API. Salaries exclude Adzuna's "
+            "model-estimated values and are normalised to annual pay."]
+    return "\n".join(out) + "\n"
