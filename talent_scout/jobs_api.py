@@ -47,9 +47,18 @@ class CallCounter:
         self.cached = 0
         self.budget: Optional[int] = None  # max value of ``network``; None = unlimited
         self.auth_failed = False  # set on 401/403: stop calling, the keys are wrong
+        self.lifetime_network = 0  # never reset: enforces ADZUNA_GLOBAL_MAX_CALLS
 
     def can_call(self) -> bool:
-        return not self.auth_failed and (self.budget is None or self.network < self.budget)
+        if self.auth_failed:
+            return False
+        if SETTINGS.adzuna_global_max_calls and self.lifetime_network >= SETTINGS.adzuna_global_max_calls:
+            return False
+        return self.budget is None or self.network < self.budget
+
+    def global_quota_left(self) -> bool:
+        cap = SETTINGS.adzuna_global_max_calls
+        return not cap or self.lifetime_network < cap
 
 
 CALLS = CallCounter()
@@ -154,9 +163,10 @@ def adzuna_search(
                 last_err = ""
                 for attempt in range(max_retries):
                     if not CALLS.can_call():
-                        last_err = "API call budget for this run is used up"
+                        last_err = "API call budget is used up"
                         break
                     CALLS.network += 1
+                    CALLS.lifetime_network += 1
                     try:
                         resp = client.get(ADZUNA_URL.format(country=country, page=page), params={
                             **params, "app_id": SETTINGS.adzuna_app_id, "app_key": SETTINGS.adzuna_app_key})

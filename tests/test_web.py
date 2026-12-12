@@ -15,3 +15,22 @@ def test_web_pause_and_resume(fake_llm, fake_jobs, tmp_path, monkeypatch):
     r = c.post(f"/api/runs/{r['thread_id']}/resume", json={"value": ["Software", "Austin"]}).json()
     assert r["status"] == "done" and r["brief"]["run_notes"]["answers_given"] == ["Software", "Austin"]
     assert c.post("/api/runs/unknown/resume", json={"value": 1}).status_code == 404
+
+
+def test_web_samples_and_demo_limits(fake_llm, fake_jobs, tmp_path, monkeypatch, isolated_settings):
+    monkeypatch.chdir(tmp_path)
+    fake_llm(clear=True)
+    fake_jobs(per_call=60)
+    from talent_scout import web
+    c = TestClient(web.app)
+    samples = c.get("/api/samples").json()
+    assert len(samples) == 2
+    s = c.get(f"/api/samples/{samples[0]['name']}").json()
+    assert s["status"] == "done" and "# Talent Market Brief" in s["markdown"]
+    assert c.get("/api/samples/..%2F..%2Fetc").status_code == 404
+
+    object.__setattr__(isolated_settings, "demo_daily_runs", 1)
+    web.GUARD.runs_today = 0
+    assert c.post("/api/runs", json={"request": "Data Analyst, Bangalore"}).json()["status"] == "done"
+    r = c.post("/api/runs", json={"request": "Data Analyst, Bangalore"})
+    assert r.status_code == 429 and "limit" in r.json()["detail"]

@@ -130,3 +130,15 @@ def test_bad_credentials_stop_after_one_call():
         with pytest.raises(jobs_api.JobsAPIError):
             jobs_api.adzuna_search(what, "in", client=client, sleep=lambda s: None)
     assert n["n"] == 1
+
+
+def test_global_call_cap_survives_per_run_resets(isolated_settings):
+    object.__setattr__(isolated_settings, "adzuna_global_max_calls", 1)
+    n = {"n": 0}
+    client = httpx.Client(transport=httpx.MockTransport(_ok_handler(n)))
+    jobs_api.CALLS.lifetime_network = 0
+    jobs_api.adzuna_search("a", "in", client=client)
+    jobs_api.CALLS.network = 0  # a new run resets the per-run counter...
+    with pytest.raises(jobs_api.JobsAPIError):  # ...but not the global cap
+        jobs_api.adzuna_search("b", "in", client=client)
+    assert n["n"] == 1

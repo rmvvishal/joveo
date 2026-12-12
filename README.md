@@ -134,6 +134,20 @@ uvicorn talent_scout.web:app --reload
 ```
 Open http://localhost:8000, type a request; clarifying questions and the plan review appear as forms.
 
+**Public demo (Docker / Hugging Face Spaces)**
+
+The `Dockerfile` runs the web UI on port 7860 with public-demo safeguards switched on, so
+strangers can't use up a small free API quota: at most 3 Adzuna calls per run, 8 in total per
+server start (`ADZUNA_GLOBAL_MAX_CALLS`), 10 live runs a day (`DEMO_DAILY_RUNS`), and a 2-minute
+gap between runs from the same visitor. The two sample runs can always be opened instantly
+with no API calls. Keys are set as the host's secrets, never baked into the image.
+
+To deploy on Hugging Face Spaces: create a Space with the **Docker** SDK, add
+`GOOGLE_API_KEY`, `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` as Space secrets, then add a GitHub
+repository secret `HF_TOKEN` (a Hugging Face write token) and a repository variable
+`HF_SPACE` (e.g. `rmvvishal/talent-market-scout`). The workflow in
+`.github/workflows/deploy-hf-space.yml` pushes every commit on `main` to the Space.
+
 **Tests** (offline, with a fake LLM and fake jobs API; no keys needed)
 ```bash
 pytest -q

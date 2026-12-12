@@ -1,0 +1,32 @@
+# Deploys the web demo to a Hugging Face Space on every push to main.
+# Setup (once): add a repository secret HF_TOKEN (a Hugging Face "write" token)
+# and a repository variable HF_SPACE, e.g. "rmvvishal/talent-market-scout".
+name: Deploy to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    if: ${{ vars.HF_SPACE != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          set -e
+          # A Space needs YAML front matter at the top of its README.
+          { printf -- '---\ntitle: Talent Market Scout\nemoji: 🔎\ncolorFrom: blue\ncolorTo: indigo\nsdk: docker\napp_port: 7860\npinned: false\n---\n\n'; cat README.md; } > README.space.md
+          mv README.space.md README.md
+          rm -rf .git
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -qm "Deploy ${GITHUB_SHA::7}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" main

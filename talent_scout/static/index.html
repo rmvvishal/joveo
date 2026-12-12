@@ -17,6 +17,7 @@
   table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
   pre { background: #f6f6f6; padding: .6rem; overflow: auto; border-radius: 6px; }
   .err { color: #b00020; }
+  #samplebtns button { background: #eef2fb; color: #2b59c3; margin-right: .5rem; }
 </style>
 </head>
 <body>
@@ -29,6 +30,8 @@
   <label><input id="review" type="checkbox"> Let me approve the search plan before fetching</label>
   <button id="go">Scout the market</button>
 </form>
+<div class="card" id="samples"><b>Sample runs</b> <span class="sub">(instant, recorded from real runs, no API calls)</span><div id="samplebtns"></div></div>
+<p class="sub" id="status"></p>
 <div id="out"></div>
 
 <script>
@@ -45,7 +48,8 @@ async function call(url, body) {
 
 function render(step) {
   thread = step.thread_id;
-  if (step.status === 'done') { out.innerHTML = `<div class="card">${marked.parse(step.markdown)}</div>`
+  if (step.status === 'done') { out.innerHTML = (step.transcript ? `<div class="card">${marked.parse(step.transcript)}</div>` : '')
+      + `<div class="card">${marked.parse(step.markdown)}</div>`
       + `<details><summary>JSON</summary><pre>${JSON.stringify(step.brief, null, 2)}</pre></details>`; return; }
   const it = step.interrupt;
   if (it.type === 'clarify') {
@@ -69,6 +73,22 @@ async function resume(value) {
   try { render(await call(`/api/runs/${thread}/resume`, {value})); }
   catch (e) { out.innerHTML = `<p class="err">${e.message}</p>`; }
 }
+
+async function loadSamples() {
+  try {
+    const list = await (await fetch('/api/samples')).json();
+    document.getElementById('samplebtns').innerHTML = list.map(s =>
+      `<button data-n="${s.name}">${s.label}${s.asked_questions ? ' (with clarifying questions)' : ''}</button>`).join('');
+    document.querySelectorAll('#samplebtns button').forEach(b => b.onclick = async () =>
+      render(await (await fetch('/api/samples/' + b.dataset.n)).json()));
+    const st = await (await fetch('/api/status')).json();
+    if (st.daily_run_limit || st.search_calls_left !== null)
+      document.getElementById('status').textContent = st.live_available
+        ? 'Live demo: runs are rate-limited to protect a small free API quota.'
+        : 'The live demo quota is used up for now. The sample runs above show complete results.';
+  } catch (_) {}
+}
+loadSamples();
 
 document.getElementById('start').onsubmit = async (e) => {
   e.preventDefault(); busy('Scouting');

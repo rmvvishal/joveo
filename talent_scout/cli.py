@@ -21,12 +21,9 @@ from .config import SETTINGS
 from .graph import build_graph
 from .runner import run_scout
 
-MEMORY_DB = Path(".scout_memory.db")
-
-
 def make_store():
     """Long-term memory that survives between CLI runs (user preferences)."""
-    store = SqliteStore(sqlite3.connect(MEMORY_DB, check_same_thread=False, isolation_level=None))
+    store = SqliteStore(sqlite3.connect(SETTINGS.memory_db, check_same_thread=False, isolation_level=None))
     store.setup()
     return store
 
