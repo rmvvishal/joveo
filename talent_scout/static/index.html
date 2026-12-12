@@ -4,98 +4,302 @@
 <meta charset="utf-8">
 <title>Talent Market Scout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f; }
-  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
-  .sub { color: #666; margin-top: 0; }
-  form, .card { border: 1px solid #ddd; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
-  input[type=text], textarea { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; border: 1px solid #ccc; border-radius: 6px; }
-  button { margin-top: .6rem; padding: .5rem 1rem; border: 0; border-radius: 6px; background: #2b59c3; color: #fff; font: inherit; cursor: pointer; }
-  button:disabled { background: #999; }
-  label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
-  table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
-  pre { background: #f6f6f6; padding: .6rem; overflow: auto; border-radius: 6px; }
-  .err { color: #b00020; }
-  #samplebtns button { background: #eef2fb; color: #2b59c3; margin-right: .5rem; }
+  :root {
+    --bg: #f5f6fa; --card: #ffffff; --ink: #14161f; --muted: #636a7e; --line: #e4e7ef;
+    --brand: #3b5bdb; --brand-soft: #edf1ff; --ok: #1f9d55; --ok-soft: #e6f6ec;
+    --warn: #b7791f; --warn-soft: #fdf3e1; --bad: #c53030; --bad-soft: #fdecec;
+    --radius: 14px; --shadow: 0 1px 2px rgba(20,22,31,.04), 0 4px 16px rgba(20,22,31,.06);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.55 Inter, system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+  a { color: var(--brand); }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px 64px; }
+
+  header { background: linear-gradient(135deg, #1e2a5a 0%, #3b5bdb 100%); color: #fff; padding: 40px 0 88px; }
+  header .wrap { padding-bottom: 0; }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; opacity: .95; }
+  .logo .dot { width: 28px; height: 28px; border-radius: 8px; background: rgba(255,255,255,.18); display: grid; place-items: center; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 22px 0 8px; font-weight: 700; }
+  header p { margin: 0; max-width: 640px; color: rgba(255,255,255,.82); font-size: 16px; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 22px 24px; margin-top: 18px; }
+  .hero { margin-top: -60px; }
+  .row { display: flex; gap: 10px; }
+  input[type=text], textarea { width: 100%; padding: 13px 14px; font: inherit; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfe; transition: border .15s, box-shadow .15s; }
+  input[type=text]:focus, textarea:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); background: #fff; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; padding: 12px 20px; cursor: pointer; background: var(--brand); color: #fff; white-space: nowrap; transition: transform .05s, opacity .15s; }
+  button:hover { opacity: .92; } button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; align-items: center; }
+  .chip { background: #f0f2f8; color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid transparent; }
+  .chip:hover { border-color: var(--brand); color: var(--brand); }
+  .muted { color: var(--muted); font-size: 13px; }
+  .check { display: flex; align-items: center; gap: 8px; margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .section-title { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 12px; }
+  .samples { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+  .sample { text-align: left; background: #fbfcfe; color: var(--ink); border: 1px solid var(--line); padding: 14px 16px; font-weight: 600; white-space: normal; }
+  .sample:hover { border-color: var(--brand); opacity: 1; }
+  .sample small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+  .notice { margin-top: 10px; font-size: 13px; color: var(--muted); }
+
+  .steps { display: flex; gap: 6px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .step { flex: 1; min-width: 120px; padding: 10px 12px; border-radius: 10px; background: #f3f4f8; color: var(--muted); font-size: 13px; font-weight: 500; display: flex; gap: 8px; align-items: center; }
+  .step .i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #c9cedb; flex: none; }
+  .step.active { background: var(--brand-soft); color: var(--brand); }
+  .step.active .i { border-color: var(--brand); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .step.done { color: var(--ok); } .step.done .i { background: var(--ok); border-color: var(--ok); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .q { margin-top: 14px; } .q label { display: block; font-weight: 600; margin-bottom: 6px; }
+  .qhead { display: flex; gap: 12px; align-items: flex-start; }
+  .qicon { width: 36px; height: 36px; border-radius: 10px; background: var(--warn-soft); color: var(--warn); display: grid; place-items: center; font-weight: 700; flex: none; }
+
+  .brief-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  .brief-head h2 { margin: 0; font-size: 24px; }
+  .tag { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #f0f2f8; color: var(--muted); }
+  .outlook { padding: 14px 16px; border-radius: 12px; margin-top: 16px; display: flex; gap: 18px; align-items: center; }
+  .outlook b { font-size: 18px; white-space: nowrap; }
+  .o-Favourable { background: var(--ok-soft); color: #14653a; }
+  .o-Competitive { background: var(--warn-soft); color: #7a4f12; }
+  .o-Hard { background: var(--bad-soft); color: #8c1f1f; }
+  .summary { font-size: 16px; margin: 14px 0 0; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-top: 18px; }
+  .kpi { background: #fbfcfe; border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .kpi .v { font-size: 22px; font-weight: 700; } .kpi .l { font-size: 12px; color: var(--muted); }
+  .grid2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } .row { flex-direction: column; } h1 { font-size: 26px; } }
+  .insight { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .insight:first-of-type { border-top: 0; padding-top: 0; }
+  .insight p { margin: 0; flex: 1; }
+  .conf { flex: none; text-align: right; min-width: 92px; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .b-High { background: var(--ok-soft); color: var(--ok); }
+  .b-Medium { background: var(--warn-soft); color: var(--warn); }
+  .b-Low { background: var(--bad-soft); color: var(--bad); }
+  .conf .n { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .rec dl { margin: 0; }
+  .rec dt { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-top: 16px; }
+  .rec dt:first-child { margin-top: 0; }
+  .rec dd { margin: 4px 0 0; }
+  .rec .big { font-size: 18px; font-weight: 700; }
+  .skills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .skill { background: var(--brand-soft); color: var(--brand); padding: 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 500; }
+  .md table { border-collapse: collapse; width: 100%; font-size: 14px; margin-bottom: 14px; }
+  .md th, .md td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+  .md th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; }
+  .md h3 { font-size: 15px; margin: 6px 0 10px; }
+  details { margin-top: 18px; } summary { cursor: pointer; font-weight: 600; color: var(--brand); }
+  .notes { padding-left: 18px; font-size: 14px; margin: 0; } .notes li { margin: 5px 0; }
+  code { background: #f0f2f8; padding: 1px 6px; border-radius: 6px; font-size: 12.5px; }
+  pre { background: #0f1222; color: #d6dbf5; padding: 14px; border-radius: 10px; overflow: auto; font-size: 12.5px; }
+  .err { background: var(--bad-soft); color: #8c1f1f; border-color: #f5c2c2; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 40px; }
 </style>
 </head>
 <body>
-<h1>Talent Market Scout</h1>
-<p class="sub">Hiring request in, evidence-backed market brief out. Data: live Adzuna postings.</p>
+<header>
+  <div class="wrap">
+    <div class="logo"><span class="dot">🔎</span> Talent Market Scout</div>
+    <h1>Know the market before you post the job.</h1>
+    <p>Describe a role and location. The agent asks about anything unclear, reads live job postings,
+       and writes an evidence-backed brief: demand, pay, skills and hiring outlook.</p>
+  </div>
+</header>
 
-<form id="start">
-  <label for="req">Hiring request</label>
-  <input id="req" type="text" placeholder="e.g. Data Analyst, Bangalore  or  Engineer, Texas" required>
-  <label><input id="review" type="checkbox"> Let me approve the search plan before fetching</label>
-  <button id="go">Scout the market</button>
-</form>
-<div class="card" id="samples"><b>Sample runs</b> <span class="sub">(instant, recorded from real runs, no API calls)</span><div id="samplebtns"></div></div>
-<p class="sub" id="status"></p>
-<div id="out"></div>
+<main class="wrap">
+  <section class="card hero">
+    <form id="start">
+      <div class="row">
+        <input id="req" type="text" autocomplete="off" placeholder="e.g. Data Analyst, Bangalore" required>
+        <button id="go">Scout the market</button>
+      </div>
+      <div class="chips"><span class="muted">Try:</span>
+        <span class="chip" data-q="Data Analyst, Bangalore">Data Analyst, Bangalore</span>
+        <span class="chip" data-q="Engineer, Texas">Engineer, Texas (asks questions)</span>
+        <span class="chip" data-q="Registered Nurse, London">Registered Nurse, London</span>
+      </div>
+      <label class="check"><input id="review" type="checkbox"> Let me review the search plan before it fetches postings</label>
+    </form>
+    <div class="notice" id="status"></div>
+  </section>
+
+  <section class="card" id="samplesCard">
+    <p class="section-title">Sample runs · instant, recorded from real runs</p>
+    <div class="samples" id="samplebtns"></div>
+  </section>
+
+  <div id="out"></div>
+  <footer>Data from the Adzuna jobs API · Built with LangGraph and LangChain ·
+    <a href="https://github.com/rmvvishal/joveo" target="_blank" rel="noopener">Source on GitHub</a></footer>
+</main>
 
 <script>
-let thread = null;
-const out = document.getElementById('out');
-const busy = (msg) => out.innerHTML = `<div class="card">⏳ ${msg} (this can take a minute)</div>`;
+const $ = (s) => document.querySelector(s);
+const out = $('#out');
+let thread = null, ticker = null;
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+const STEPS = ['Understand request', 'Plan search', 'Fetch postings', 'Analyse market', 'Write brief'];
+function progress(from = 0, title = 'Scouting the market') {
+  clearInterval(ticker);
+  let i = from;
+  const draw = () => out.innerHTML = `<section class="card"><p class="section-title">${title}</p>
+    <div class="steps">${STEPS.map((s, k) => `<div class="step ${k < i ? 'done' : k === i ? 'active' : ''}"><span class="i"></span>${s}</div>`).join('')}</div>
+    <p class="muted">This usually takes 1 to 3 minutes: live postings are fetched, then analysed in parallel batches.</p></section>`;
+  draw();
+  ticker = setInterval(() => { if (i < STEPS.length - 1) { i++; draw(); } }, 15000);
+}
+function stop() { clearInterval(ticker); }
+function busy(on) { $('#go').disabled = on; }
 
 async function call(url, body) {
   const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
-  const j = await r.json();
-  if (!r.ok) throw new Error(j.detail || r.statusText);
+  let j = {}; try { j = await r.json(); } catch (_) {}
+  if (!r.ok) throw new Error(j.detail || `Request failed (${r.status})`);
   return j;
+}
+function showError(msg) { stop(); busy(false); out.innerHTML = `<section class="card err">${esc(msg)}</section>`; }
+
+function money(x, cur) {
+  if (x === null || x === undefined) return 'n/a';
+  if (cur === 'INR' && x >= 100000) return `₹${(x / 100000).toFixed(1)}L`;
+  const sym = {USD: '$', GBP: '£', EUR: '€'}[cur];
+  return (sym || cur + ' ') + (x >= 1000 ? Math.round(x / 1000) + 'k' : Math.round(x));
+}
+// Tiny renderer for the brief's skill/employer tables (### headings + pipe tables): no CDN needed.
+function mdTables(md) {
+  let html = '', rows = [];
+  const flush = () => { if (!rows.length) return;
+    const [head, ...body] = rows;
+    const cells = (r) => r.trim().replace(/^\||\|$/g, '').split('|').map(c => esc(c.trim()));
+    html += `<table><thead><tr>${cells(head).map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>`
+          + body.map(r => `<tr>${cells(r).map(c => `<td>${c}</td>`).join('')}</tr>`).join('') + '</tbody></table>';
+    rows = []; };
+  for (const line of md.split('\n')) {
+    if (line.startsWith('|')) { if (!/^\|[\s|:-]+\|$/.test(line.trim())) rows.push(line); continue; }
+    flush();
+    if (line.startsWith('### ')) html += `<h3>${esc(line.slice(4))}</h3>`;
+  }
+  flush();
+  return html;
+}
+function mdSection(md, start, end) {
+  const a = md.indexOf(start); if (a < 0) return '';
+  const b = end ? md.indexOf(end, a + start.length) : -1;
+  return md.slice(a, b < 0 ? undefined : b);
+}
+
+function renderBrief(step) {
+  stop(); busy(false);
+  const b = step.brief, r = b.recommendations, sb = r.salary_band, n = b.run_notes;
+  const oCls = 'o-' + b.hiring_outlook.label.split(' ')[0];
+  const band = sb.low != null ? money(sb.low, sb.currency) + ' – ' + money(sb.high, sb.currency) : null;
+  const qa = n.questions_asked.map((q, i) => `<li><b>Q:</b> ${esc(q)}<br><b>A:</b> ${esc(n.answers_given[i])}</li>`).join('');
+  const tables = mdSection(step.markdown, '### Most-requested skills', '## Run notes');
+  out.innerHTML = `
+  <section class="card">
+    <div class="brief-head">
+      <div><p class="section-title">Market brief</p><h2>${esc(b.role)} · ${esc(b.location)}</h2></div>
+      ${step.sample ? '<span class="tag">Recorded sample run</span>' : ''}
+    </div>
+    <div class="outlook ${oCls}"><div><div style="font-size:12px;opacity:.8">Hiring outlook</div><b>${esc(b.hiring_outlook.label)}</b></div>
+      <div>${esc(b.hiring_outlook.reason)}</div></div>
+    <p class="summary">${esc(b.summary)}</p>
+    <div class="kpis">
+      <div class="kpi"><div class="v">${n.postings_analysed}</div><div class="l">relevant postings analysed</div></div>
+      <div class="kpi"><div class="v">${sb.median != null ? money(sb.median, sb.currency) : 'n/a'}</div><div class="l">median annual pay (${sb.based_on_postings} ads list pay)</div></div>
+      <div class="kpi"><div class="v">${band || 'n/a'}</div><div class="l">suggested salary band</div></div>
+      <div class="kpi"><div class="v">${n.questions_asked.length}</div><div class="l">clarifying questions asked</div></div>
+    </div>
+  </section>
+  <div class="grid2">
+    <section class="card"><p class="section-title">Insights</p>
+      ${b.insights.map(i => `<div class="insight"><p>${esc(i.statement)}</p>
+        <div class="conf"><span class="badge b-${i.confidence}">${i.confidence}</span><span class="n">${i.supporting_postings} postings</span></div></div>`).join('')}
+    </section>
+    <section class="card rec"><p class="section-title">Recommendations</p><dl>
+      <dt>Job title</dt><dd class="big">${esc(r.job_title)}</dd><dd class="muted">${esc(r.title_rationale)}</dd>
+      <dt>Salary band (${esc(sb.currency)} per ${esc(sb.period)})</dt>
+      <dd class="big">${band || 'Not enough pay data'}</dd><dd class="muted">${esc(sb.rationale)}</dd>
+      <dt>Lead the job description with</dt><dd><div class="skills">${r.lead_skills.map(s => `<span class="skill">${esc(s)}</span>`).join('')}</div></dd>
+    </dl></section>
+  </div>
+  ${tables ? `<section class="card md">${mdTables(tables)}</section>` : ''}
+  <section class="card">
+    <p class="section-title">Run notes</p>
+    <ul class="notes">
+      <li>${n.postings_fetched} postings fetched (deduplicated), ${n.postings_relevant} relevant, ${n.postings_analysed} analysed; search broadened ${n.broaden_attempts} time(s).</li>
+      <li>Searches: ${n.search_queries.map(q => `<code>${esc(q)}</code>`).join(' ') || 'none'}</li>
+      ${qa ? `<li>Clarifying questions:<ul>${qa}</ul></li>` : '<li>No clarifying questions: the request was clear.</li>'}
+      ${n.assumptions.length ? `<li>Assumptions:<ul>${n.assumptions.map(a => `<li>${esc(a)}</li>`).join('')}</ul></li>` : ''}
+      ${n.warnings.length ? `<li>Warnings:<ul>${n.warnings.map(a => `<li>${esc(a)}</li>`).join('')}</ul></li>` : ''}
+      <li class="muted">${esc(n.confidence_rules)}</li>
+    </ul>
+    <details><summary>Structured output (JSON)</summary><pre>${esc(JSON.stringify(b, null, 2))}</pre></details>
+  </section>`;
+  out.scrollIntoView({behavior: 'smooth'});
 }
 
 function render(step) {
   thread = step.thread_id;
-  if (step.status === 'done') { out.innerHTML = (step.transcript ? `<div class="card">${marked.parse(step.transcript)}</div>` : '')
-      + `<div class="card">${marked.parse(step.markdown)}</div>`
-      + `<details><summary>JSON</summary><pre>${JSON.stringify(step.brief, null, 2)}</pre></details>`; return; }
+  if (step.status === 'done') return renderBrief(step);
+  stop(); busy(false);
   const it = step.interrupt;
   if (it.type === 'clarify') {
-    out.innerHTML = `<form class="card" id="ans"><b>A few quick questions before I search:</b>`
-      + it.questions.map((q, i) => `<label>${q}</label><input type="text" name="a${i}">`).join('')
-      + `<button>Continue</button></form>`;
-    document.getElementById('ans').onsubmit = (e) => { e.preventDefault();
-      const vals = it.questions.map((_, i) => e.target[`a${i}`].value);
-      resume(vals); };
+    out.innerHTML = `<section class="card"><form id="ans">
+      <div class="qhead"><div class="qicon">?</div><div><p class="section-title" style="margin:0 0 2px">Paused for your input</p>
+      <b>A few quick questions so the search targets the right market</b></div></div>
+      ${it.questions.map((q, i) => `<div class="q"><label for="a${i}">${esc(q)}</label><input type="text" id="a${i}" name="a${i}" autocomplete="off"></div>`).join('')}
+      <div style="margin-top:16px"><button>Continue</button></div></form></section>`;
+    $('#a0')?.focus();
+    $('#ans').onsubmit = (e) => { e.preventDefault(); resume(it.questions.map((_, i) => e.target[`a${i}`].value), 1); };
   } else if (it.type === 'review_plan') {
-    out.innerHTML = `<form class="card" id="plan"><b>Proposed search plan</b> (edit the JSON or approve as is)`
-      + `<textarea name="p" rows="12">${JSON.stringify(it.plan, null, 2)}</textarea><button>Approve and fetch</button></form>`;
-    document.getElementById('plan').onsubmit = (e) => { e.preventDefault();
-      let v = true; try { v = JSON.parse(e.target.p.value); } catch (_) {}
-      resume(v); };
+    const p = it.plan;
+    out.innerHTML = `<section class="card"><form id="plan">
+      <div class="qhead"><div class="qicon">✓</div><div><p class="section-title" style="margin:0 0 2px">Review the search plan</p>
+      <b>Edit anything you like, then approve</b></div></div>
+      <div class="q"><label>Job titles to search (comma separated)</label><input type="text" name="t" value="${esc(p.title_variants.join(', '))}"></div>
+      <div class="q"><label>Location</label><input type="text" name="l" value="${esc(p.location)}" placeholder="whole country"></div>
+      <div class="q"><label>Posted within (days)</label><input type="text" name="d" value="${p.max_days_old}"></div>
+      <p class="muted">${esc(p.rationale)}</p>
+      <div style="margin-top:12px"><button>Approve and fetch</button></div></form></section>`;
+    $('#plan').onsubmit = (e) => { e.preventDefault();
+      const f = e.target, edits = {title_variants: f.t.value.split(',').map(s => s.trim()).filter(Boolean),
+        location: f.l.value.trim(), max_days_old: parseInt(f.d.value) || p.max_days_old};
+      resume(edits, 2); };
   }
 }
 
-async function resume(value) {
-  busy('Resuming');
-  try { render(await call(`/api/runs/${thread}/resume`, {value})); }
-  catch (e) { out.innerHTML = `<p class="err">${e.message}</p>`; }
+async function resume(value, fromStep) {
+  busy(true); progress(fromStep, 'Resuming with your answers');
+  try { render(await call(`/api/runs/${thread}/resume`, {value})); } catch (e) { showError(e.message); }
 }
 
-async function loadSamples() {
+$('#start').onsubmit = async (e) => {
+  e.preventDefault(); busy(true); progress(0);
+  try { render(await call('/api/runs', {request: $('#req').value, review_plan: $('#review').checked})); }
+  catch (err) { showError(err.message); }
+};
+document.querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#req').value = c.dataset.q; $('#req').focus(); });
+
+(async function init() {
   try {
     const list = await (await fetch('/api/samples')).json();
-    document.getElementById('samplebtns').innerHTML = list.map(s =>
-      `<button data-n="${s.name}">${s.label}${s.asked_questions ? ' (with clarifying questions)' : ''}</button>`).join('');
-    document.querySelectorAll('#samplebtns button').forEach(b => b.onclick = async () =>
+    if (!list.length) $('#samplesCard').style.display = 'none';
+    $('#samplebtns').innerHTML = list.map(s => `<button class="sample" data-n="${s.name}">${esc(s.label)}
+      <small>${s.asked_questions ? 'Vague request: asked clarifying questions first' : 'Clear request: went straight through'}</small></button>`).join('');
+    document.querySelectorAll('.sample').forEach(b => b.onclick = async () =>
       render(await (await fetch('/api/samples/' + b.dataset.n)).json()));
     const st = await (await fetch('/api/status')).json();
     if (st.daily_run_limit || st.search_calls_left !== null)
-      document.getElementById('status').textContent = st.live_available
-        ? 'Live demo: runs are rate-limited to protect a small free API quota.'
-        : 'The live demo quota is used up for now. The sample runs above show complete results.';
+      $('#status').textContent = st.live_available
+        ? 'Live searches are rate-limited on this public demo to protect a small free API quota.'
+        : 'The live search quota for this demo is used up for now. The sample runs below show complete results.';
   } catch (_) {}
-}
-loadSamples();
-
-document.getElementById('start').onsubmit = async (e) => {
-  e.preventDefault(); busy('Scouting');
-  try { render(await call('/api/runs', {request: document.getElementById('req').value,
-                                         review_plan: document.getElementById('review').checked})); }
-  catch (err) { out.innerHTML = `<p class="err">${err.message}</p>`; }
-};
+})();
 </script>
 </body>
 </html>
