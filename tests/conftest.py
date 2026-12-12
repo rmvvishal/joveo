@@ -108,6 +108,7 @@ def isolated_settings(tmp_path):
         object.__setattr__(SETTINGS, k, v)
     jobs_api.CALLS.network = jobs_api.CALLS.cached = 0
     jobs_api.CALLS.budget = None
+    jobs_api.CALLS.auth_failed = False
     yield SETTINGS
     for k, v in saved.items():
         object.__setattr__(SETTINGS, k, v)

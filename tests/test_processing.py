@@ -117,3 +117,16 @@ def test_adzuna_call_budget_is_enforced():
     with pytest.raises(jobs_api.JobsAPIError, match="budget"):
         jobs_api.adzuna_search("b", "in", client=client)
     assert n["n"] == 1
+
+
+def test_bad_credentials_stop_after_one_call():
+    n = {"n": 0}
+
+    def handler(request):
+        n["n"] += 1
+        return httpx.Response(401, text="Authorisation failed")
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    for what in ("a", "b", "c"):
+        with pytest.raises(jobs_api.JobsAPIError):
+            jobs_api.adzuna_search(what, "in", client=client, sleep=lambda s: None)
+    assert n["n"] == 1

@@ -200,7 +200,7 @@ def fetch(state: ScoutState) -> dict:
                                   if f"{v} | {p.location or p.country_code} | {p.max_days_old}d" not in already)][:3]
 
     # The budget is enforced inside the client too, so a greedy plan can't overspend.
-    jobs_api.CALLS.network, jobs_api.CALLS.cached = 0, 0
+    jobs_api.CALLS.network, jobs_api.CALLS.cached, jobs_api.CALLS.auth_failed = 0, 0, False
     jobs_api.CALLS.budget = remaining
     fetched = []
     queries, failures = [], 0

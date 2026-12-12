@@ -46,9 +46,10 @@ class CallCounter:
         self.network = 0
         self.cached = 0
         self.budget: Optional[int] = None  # max value of ``network``; None = unlimited
+        self.auth_failed = False  # set on 401/403: stop calling, the keys are wrong
 
     def can_call(self) -> bool:
-        return self.budget is None or self.network < self.budget
+        return not self.auth_failed and (self.budget is None or self.network < self.budget)
 
 
 CALLS = CallCounter()
@@ -129,6 +130,8 @@ def adzuna_search(
     """
     if not (SETTINGS.adzuna_app_id and SETTINGS.adzuna_app_key):
         raise JobsAPIError("ADZUNA_APP_ID / ADZUNA_APP_KEY are not set (see .env.example)")
+    if CALLS.auth_failed:
+        raise JobsAPIError("skipped: Adzuna already rejected the keys in this run")
     country = country.lower()
     if country not in ADZUNA_COUNTRIES:
         raise JobsAPIError(f"Country '{country}' is not supported by Adzuna")
@@ -161,6 +164,10 @@ def adzuna_search(
                             last_err = f"HTTP {resp.status_code}"
                             sleep(2 ** attempt)
                             continue
+                        if resp.status_code in (401, 403):
+                            CALLS.auth_failed = True
+                            raise JobsAPIError(f"Adzuna rejected the credentials (HTTP {resp.status_code}); "
+                                               "check ADZUNA_APP_ID and ADZUNA_APP_KEY in .env")
                         if resp.status_code >= 400:
                             raise JobsAPIError(f"Adzuna HTTP {resp.status_code}: {resp.text[:200]}")
                         data = resp.json()
