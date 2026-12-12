@@ -36,6 +36,7 @@ class ScoutState(TypedDict, total=False):
     search_queries: Annotated[list[str], operator.add]
     broaden_attempts: int
     fetch_failed: bool                    # every API call in the last fetch errored
+    replay_queries: list[str]             # CLI --replay: re-run a past run's searches from cache
     api_calls: int                        # real Adzuna HTTP calls this run (budgeted)
     api_cache_hits: int                   # pages served from the disk cache
     budget_exhausted: bool                # no API calls left this run

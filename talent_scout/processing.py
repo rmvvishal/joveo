@@ -130,7 +130,7 @@ def canonical_skill(name: str) -> str:
 
 def count_skills(extractions: list[PostingSkills], analysed_ids: set[str]) -> list[SkillCount]:
     """Count each canonical skill once per posting; display the most common spelling."""
-    per_skill: dict[str, set[str]] = defaultdict(set)
+    per_skill: dict[str, set[str]] = defaultdict(set)  # skill -> posting ids
     spellings: dict[str, Counter] = defaultdict(Counter)
     for ex in extractions:
         if ex.posting_id not in analysed_ids:
@@ -145,7 +145,8 @@ def count_skills(extractions: list[PostingSkills], analysed_ids: set[str]) -> li
     rows = []
     for key, ids in per_skill.items():
         display = _display_name(key, spellings[key])
-        rows.append(SkillCount(skill=display, postings=len(ids), share=round(len(ids) / n, 3)))
+        rows.append(SkillCount(skill=display, postings=len(ids), share=round(len(ids) / n, 3),
+                               posting_ids=sorted(ids)))
     rows.sort(key=lambda r: (-r.postings, r.skill.lower()))
     return rows
 
@@ -165,9 +166,9 @@ def _display_name(key: str, counter: Counter) -> str:
 # ---------------------------------------------------------------------------
 CONFIDENCE_RULES = (
     "Confidence is set by code from the number of postings behind each fact: "
-    "High >= 30, Medium 10-29, Low < 10. A fact is downgraded one level when its "
-    "sample covers under 40% of relevant postings (e.g. pay disclosed by few ads), "
-    "and a skill mentioned in fewer than 5 postings is always Low."
+    "High >= 30, Medium 10-29, Low < 10. For a skill, that is the postings that mention it. "
+    "A salary figure is downgraded one level when disclosed pay covers under 40% of relevant "
+    "postings, and no salary band is suggested from fewer than 5 disclosed salaries."
 )
 
 
@@ -205,6 +206,7 @@ def compute_stats(
     country_code: str,
     target_currency: str = "",
     today: Optional[date] = None,
+    screening: Optional[dict] = None,
 ) -> tuple[MarketStats, list[str]]:
     """Return (stats, warnings)."""
     today = today or date.today()
@@ -232,17 +234,20 @@ def compute_stats(
     period_by_id = {e.posting_id: e.pay_period for e in extractions}
     salaries: list[float] = []
     predicted = 0
-    disclosed = 0
+    disclosed_ids: list[str] = []
+    salary_ids: list[str] = []
     for p in analysed:
         if p.salary_min is None and p.salary_max is None:
             continue
         if p.salary_is_predicted:
             predicted += 1
             continue
-        disclosed += 1
+        disclosed_ids.append(p.id)
         a = annual_salary(p, src_cur, period_by_id.get(p.id, "unknown"))
         if a is not None:
             salaries.append(convert(a, src_cur, cur))
+            salary_ids.append(p.id)
+    disclosed = len(disclosed_ids)
     if disclosed and len(salaries) < disclosed:
         warnings.append(f"{disclosed - len(salaries)} disclosed salaries were implausible after "
                         "normalisation and were dropped.")
@@ -257,8 +262,11 @@ def compute_stats(
 
     skills = count_skills(extractions, {p.id for p in analysed})
 
+    screening = screening or {}
     stats = MarketStats(
         total_fetched=len(all_postings), relevant_postings=n_rel, analysed_postings=n_an,
+        screened_postings=screening.get("screened", 0),
+        adjacent_excluded=screening.get("adjacent", 0), off_target_excluded=screening.get("off_target", 0),
         newest_posting=max(dates).isoformat() if dates else "",
         oldest_posting=min(dates).isoformat() if dates else "",
         posted_last_7_days=last7, posted_last_30_days=last30,
@@ -269,22 +277,39 @@ def compute_stats(
         salary_median=med, salary_p25=p25, salary_p75=p75, salary_sample=len(salaries),
         top_titles=titles.most_common(5), top_skills=skills[:15], remote_mentions=remote,
     )
-    stats.evidence = build_evidence(stats)
+    top5_names = {e for e, _ in employers.most_common(5)}
+    top_title = titles.most_common(1)[0][0] if titles else None
+    ids = {
+        "all": [p.id for p in analysed],
+        "recent7": [p.id for p, d in ((p, _parse_date(p.created)) for p in analysed) if d and (today - d).days <= 7],
+        "top_employers": [p.id for p in analysed if p.company in top5_names],
+        "disclosed": disclosed_ids,
+        "salary": salary_ids,
+        "remote": [p.id for p in analysed if re.search(r"\b(remote|hybrid|work from home|wfh)\b",
+                                                        f"{p.title} {p.description}".lower())],
+        "titles": [p.id for p in analysed if p.title.strip() == top_title],
+    }
+    stats.evidence = build_evidence(stats, ids)
     return stats, warnings
 
 
-def build_evidence(s: MarketStats) -> list[EvidenceItem]:
+def build_evidence(s: MarketStats, ids: Optional[dict] = None) -> list[EvidenceItem]:
+    """Turn stats into citable facts. ``posting_ids`` = the postings each fact counts."""
+    ids = ids or {}
     n = s.analysed_postings
     ev: list[EvidenceItem] = []
     if n == 0:
         return [EvidenceItem(id="volume", fact="No relevant postings were found.", n_postings=0,
                              confidence="Low")]
+    screened = ""
+    if s.screened_postings:
+        screened = (f" Of {s.screened_postings} postings screened by the model, {s.adjacent_excluded} "
+                    f"adjacent-role and {s.off_target_excluded} off-target postings were excluded.")
     ev.append(EvidenceItem(
-        id="volume", n_postings=n, confidence=confidence_for(n),
-        fact=f"{s.relevant_postings} relevant postings found ({s.total_fetched} fetched after "
-             f"de-duplication); {n} analysed."))
+        id="volume", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("all", []),
+        fact=f"{n} relevant postings analysed ({s.total_fetched} fetched after de-duplication).{screened}"))
     ev.append(EvidenceItem(
-        id="recency", n_postings=n, confidence=confidence_for(n),
+        id="recency", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("recent7", []),
         fact=f"{s.posted_last_7_days} of {n} postings ({_pct(s.posted_last_7_days / n)}) were posted "
              f"in the last 7 days and {s.posted_last_30_days} in the last 30 days "
              f"(range {s.oldest_posting} to {s.newest_posting})."))
@@ -292,32 +317,36 @@ def build_evidence(s: MarketStats) -> list[EvidenceItem]:
         top5 = sum(c for _, c in s.top_employers[:5])
         names = ", ".join(f"{e} ({c})" for e, c in s.top_employers[:5])
         ev.append(EvidenceItem(
-            id="employers", n_postings=n, confidence=confidence_for(n),
+            id="employers", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("top_employers", []),
             fact=f"{s.distinct_employers} distinct employers; the top 5 hold {top5} of {n} postings "
                  f"({_pct(top5 / n)}): {names}."))
     ev.append(EvidenceItem(
-        id="pay_disclosure", n_postings=n, confidence=confidence_for(n),
+        id="pay_disclosure", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("disclosed", []),
         fact=f"{s.salary_disclosed} of {n} postings ({_pct(s.salary_disclosed_share)}) disclose pay; "
              f"{s.salary_predicted_excluded} more carried only an Adzuna-estimated salary and were excluded."))
     if s.salary_median is not None:
         cov = s.salary_sample / n
         ev.append(EvidenceItem(
             id="salary", n_postings=s.salary_sample, confidence=confidence_for(s.salary_sample, cov),
+            posting_ids=ids.get("salary", []),
             fact=f"Annual pay median {fmt_money(s.salary_median, s.currency)}, middle 50% "
+                 f"{fmt_money(s.salary_p25, s.currency)} to {fmt_money(s.salary_p75, s.currency)}, "
+                 f"from only {s.salary_sample} postings with usable disclosed pay." if s.salary_sample < 10 else
+                 f"Annual pay median {fmt_money(s.salary_median, s.currency)}, middle 50% "
                  f"{fmt_money(s.salary_p25, s.currency)} to {fmt_money(s.salary_p75, s.currency)}, "
                  f"from {s.salary_sample} postings with usable disclosed pay."))
     for i, sk in enumerate(s.top_skills[:6]):
-        conf = "Low" if sk.postings < 5 else confidence_for(n)
+        # Confidence follows the postings that actually mention the skill.
         ev.append(EvidenceItem(
-            id=f"skill_{i + 1}", n_postings=sk.postings, confidence=conf,
+            id=f"skill_{i + 1}", n_postings=sk.postings, confidence=confidence_for(sk.postings),
+            posting_ids=sk.posting_ids,
             fact=f"'{sk.skill}' is requested in {sk.postings} of {n} postings ({_pct(sk.share)})."))
     if s.top_titles:
-        t, c = s.top_titles[0]
         ev.append(EvidenceItem(
-            id="titles", n_postings=n, confidence=confidence_for(n),
+            id="titles", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("titles", []),
             fact="Most common titles: " + ", ".join(f"'{t}' ({c})" for t, c in s.top_titles[:3]) + "."))
     ev.append(EvidenceItem(
-        id="work_mode", n_postings=n, confidence=confidence_for(n),
+        id="work_mode", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("remote", []),
         fact=f"{s.remote_mentions} of {n} postings ({_pct(s.remote_mentions / n)}) mention remote, "
              f"hybrid or work-from-home."))
     return ev

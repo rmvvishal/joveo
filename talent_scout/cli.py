@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import logging
 import sqlite3
@@ -28,6 +29,27 @@ def make_store():
     return store
 
 
+def write_postings_csv(path: Path, state: dict) -> None:
+    """Audit trail: every fetched posting, the model's relevance verdict, its skills,
+    and which evidence items count it. Any number in the brief can be re-derived from this."""
+    verdict = {r.posting_id: r for r in state.get("batch_results", [])}
+    used_in: dict[str, list[str]] = {}
+    for e in state["stats"].evidence:
+        for pid in e.posting_ids:
+            used_in.setdefault(pid, []).append(e.id)
+    analysed = {pid for e in state["stats"].evidence if e.id == "volume" for pid in e.posting_ids}
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["posting_id", "title", "company", "location", "created", "relevance", "analysed",
+                    "salary_min", "salary_max", "salary_is_adzuna_estimate", "skills", "evidence_ids",
+                    "search_query", "url"])
+        for p in state.get("postings", []):
+            v = verdict.get(p.id)
+            w.writerow([p.id, p.title, p.company, p.location, p.created, v.relevance if v else "not screened",
+                        p.id in analysed, p.salary_min, p.salary_max, p.salary_is_predicted,
+                        "; ".join(v.skills) if v else "", "; ".join(used_in.get(p.id, [])), p.query, p.url])
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Talent Market Scout Agent")
     ap.add_argument("request", help='Hiring request, e.g. "Data Analyst, Bangalore"')
@@ -36,6 +58,8 @@ def main(argv=None) -> int:
                     "(in order); prompts interactively when omitted")
     ap.add_argument("--review-plan", action="store_true", help="Pause to approve the search plan")
     ap.add_argument("--user", default="default", help="User id for remembered preferences")
+    ap.add_argument("--replay", metavar="BRIEF_JSON", help="Re-run the searches recorded in a previous "
+                    "brief.json from the local cache only (0 API calls); used to regenerate samples")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING,
@@ -69,9 +93,14 @@ def main(argv=None) -> int:
                 return True
         return None
 
+    replay = None
+    if args.replay:
+        replay = json.loads(Path(args.replay).read_text(encoding="utf-8"))["run_notes"]["search_queries"]
+        print(f"Replaying {len(replay)} recorded searches from the local cache.")
     graph = build_graph(store=make_store())
     print(f"Scouting: {args.request} ...")
-    state = run_scout(graph, args.request, answer, user_id=args.user, review_plan=args.review_plan)
+    state = run_scout(graph, args.request, answer, user_id=args.user, review_plan=args.review_plan,
+                      replay_queries=replay)
     brief = state.get("brief")
     if not brief:
         print("The run did not produce a brief.", file=sys.stderr)
@@ -87,6 +116,7 @@ def main(argv=None) -> int:
         (out / "brief.json").write_text(brief.model_dump_json(indent=2), encoding="utf-8")
         (out / "brief.md").write_text(state["brief_markdown"], encoding="utf-8")
         (out / "transcript.md").write_text("\n".join(transcript), encoding="utf-8")
+        write_postings_csv(out / "postings.csv", state)
         print(f"Saved to {out}/")
     return 0
 

@@ -20,7 +20,7 @@ from .processing import (CONFIDENCE_RULES, compute_stats, canonical_skill, dedup
                          relevant_postings)
 from .render import render_markdown
 from .schemas import (ADZUNA_COUNTRIES, BatchExtraction, BriefDraft, BroadenDecision,
-                      HiringRequest, Insight, MarketBrief, MarketStats, OutlookDraft,
+                      HiringRequest, Insight, MarketBrief, MarketStats, OutlookDraft, PostingRef,
                       Recommendations, RequestAssessment, RunNotes, SalaryBand, SearchPlan)
 from .state import BatchInput, ScoutState
 
@@ -177,7 +177,10 @@ def fetch(state: ScoutState) -> dict:
     already = state.get("search_queries", [])
     used = state.get("api_calls", 0)
     remaining = SETTINGS.adzuna_max_calls - used
-    if remaining <= 0:
+    replay = state.get("replay_queries") if not already else None
+    if replay:  # re-run recorded searches from the disk cache only (no API calls)
+        remaining = 0
+    elif remaining <= 0:
         return {"budget_exhausted": True,
                 "warnings": [f"Adzuna call budget ({SETTINGS.adzuna_max_calls} per run) used up; "
                              "no further searches."]}
@@ -185,12 +188,17 @@ def fetch(state: ScoutState) -> dict:
             HumanMessage(f"Search plan: {p.model_dump_json()}\nAlready run: {already or 'none'}\n"
                          f"Remaining API call budget: {remaining}")]
     tool_calls = []
-    try:
-        ai: AIMessage = llm.with_tools([jobs_api.search_jobs]).invoke(msgs)
-        tool_calls = [tc for tc in (ai.tool_calls or []) if tc["name"] == "search_jobs"][:3]
-    except Exception as e:
-        log.warning("tool-calling LLM failed: %s", e)
     warnings: list[str] = []
+    if replay:
+        tool_calls = [{"name": "search_jobs", "id": f"replay{i}", "args": _parse_query(q, p)}
+                      for i, q in enumerate(replay)]
+        warnings.append("Replayed the recorded searches from the local cache (no new API calls).")
+    else:
+        try:
+            ai: AIMessage = llm.with_tools([jobs_api.search_jobs]).invoke(msgs)
+            tool_calls = [tc for tc in (ai.tool_calls or []) if tc["name"] == "search_jobs"][:3]
+        except Exception as e:
+            log.warning("tool-calling LLM failed: %s", e)
     if not tool_calls:  # model didn't call the tool: run the plan directly
         warnings.append("Model made no tool calls; ran the search plan directly.")
         tool_calls = [{"name": "search_jobs", "id": f"auto{i}", "args": {
@@ -240,7 +248,18 @@ def fetch(state: ScoutState) -> dict:
     }
 
 
+def _parse_query(q: str, p: SearchPlan) -> dict:
+    """'what | where | 30d' (as recorded in run notes) -> search_jobs args."""
+    what, where, days = (part.strip() for part in (q.split("|") + ["", "", ""])[:3])
+    if where.lower() == p.country_code.lower():
+        where = ""  # recorded as the country code when the whole country was searched
+    return {"what": what, "country": p.country_code, "where": where,
+            "max_days_old": int(days.rstrip("d") or 30), "pages": 2}
+
+
 def route_after_fetch(state: ScoutState) -> str:
+    if state.get("replay_queries"):
+        return "prepare_analysis"  # replays never broaden: they reuse a past run's searches
     if state.get("relevant_count", 0) >= SETTINGS.min_postings:
         return "prepare_analysis"
     if state.get("fetch_failed") and not state.get("postings"):
@@ -283,56 +302,81 @@ def broaden(state: ScoutState) -> dict:
 # ---------------------------------------------------------------------------
 # Step 4: batched analysis (parallel via Send) and merge
 # ---------------------------------------------------------------------------
-def _analysed(state: ScoutState):
+def _screening_pool(state: ScoutState):
+    """Postings sent to the model for screening: keyword matches first, then the
+    rest of the pool (so alternative titles the keywords missed still get a look)."""
     p: SearchPlan = state["plan"]
-    rel = relevant_postings(state.get("postings", []), p.relevance_keywords)
-    return rel[:SETTINGS.max_postings]
+    pool = state.get("postings", [])
+    kw = relevant_postings(pool, p.relevance_keywords)
+    kw_ids = {x.id for x in kw}
+    return (kw + [x for x in pool if x.id not in kw_ids])[:SETTINGS.max_postings]
 
 
 def prepare_analysis(state: ScoutState) -> dict:
-    n = len(_analysed(state))
+    n = state.get("relevant_count", 0)
     warnings = []
     if n < SETTINGS.min_postings:
         warnings.append(
-            f"Only {n} relevant postings after {state.get('broaden_attempts', 0)} broaden "
-            f"attempt(s) (target {SETTINGS.min_postings}); findings are directional.")
+            f"Only {n} postings matched the role's title keywords after {state.get('broaden_attempts', 0)} "
+            f"broaden attempt(s) (target {SETTINGS.min_postings}); findings are directional.")
     return {"warnings": warnings} if warnings else {}
 
 
 def dispatch_batches(state: ScoutState):
     """Fan out one ``analyse_batch`` per batch with the Send API."""
-    posts = _analysed(state)
+    posts = _screening_pool(state)
     if not posts:
         return "merge_analysis"
     size = SETTINGS.batch_size
-    role = state["request"].role
+    req: HiringRequest = state["request"]
+    role = req.role + (f" ({req.seniority} level)" if req.seniority != "any" else "")
     return [Send("analyse_batch", BatchInput(batch_index=i // size, postings=posts[i:i + size], role=role))
             for i in range(0, len(posts), size)]
 
 
 def analyse_batch(batch: BatchInput) -> dict:
-    lines = [json.dumps({"posting_id": p.id, "title": p.title, "description": p.description[:700]},
-                        ensure_ascii=False) for p in batch["postings"]]
+    lines = [json.dumps({"posting_id": p.id, "title": p.title, "company": p.company,
+                         "description": p.description[:700]}, ensure_ascii=False) for p in batch["postings"]]
     try:
         out = llm.structured(BatchExtraction, [SystemMessage(prompts.BATCH_SYSTEM), HumanMessage(
-            f"Role: {batch['role']}\nPostings (one JSON per line):\n" + "\n".join(lines))])
+            f"Target role: {batch['role']}\nPostings (one JSON per line):\n" + "\n".join(lines))])
         return {"batch_results": out.postings}
     except Exception as e:  # one bad batch must not sink the run
-        return {"warnings": [f"Skill extraction failed for batch {batch['batch_index'] + 1} "
-                             f"({len(batch['postings'])} postings): {type(e).__name__}."]}
+        return {"warnings": [f"Analysis failed for batch {batch['batch_index'] + 1} "
+                             f"({len(batch['postings'])} postings, {type(e).__name__}); "
+                             "those postings fell back to the title-keyword relevance check."]}
+
+
+def _relevant_after_screening(state: ScoutState) -> tuple[list, dict]:
+    """Postings the model judged relevant. A posting the model did not classify
+    (failed batch, missing id) falls back to the title-keyword check."""
+    pool = _screening_pool(state)
+    verdict = {r.posting_id: r.relevance for r in state.get("batch_results", [])}
+    kws = state["plan"].relevance_keywords
+    relevant, counts = [], {"screened": 0, "adjacent": 0, "off_target": 0}
+    for p in pool:
+        v = verdict.get(p.id, "unknown")
+        if v != "unknown":
+            counts["screened"] += 1
+        if v == "relevant" or (v == "unknown" and relevant_postings([p], kws)):
+            relevant.append(p)
+        elif v in ("adjacent", "off_target"):
+            counts[v] += 1
+    return relevant, counts
 
 
 def merge_analysis(state: ScoutState) -> dict:
-    posts = _analysed(state)
     req: HiringRequest = state["request"]
-    stats, warnings = compute_stats(state.get("postings", []),
-                                    relevant_postings(state.get("postings", []), state["plan"].relevance_keywords),
-                                    posts, state.get("batch_results", []),
-                                    req.country_code, req.currency)
+    posts, counts = _relevant_after_screening(state)
+    stats, warnings = compute_stats(state.get("postings", []), posts, posts, state.get("batch_results", []),
+                                    req.country_code, req.currency, screening=counts)
     covered = {r.posting_id for r in state.get("batch_results", [])} & {p.id for p in posts}
     if posts and len(covered) < len(posts):
         warnings.append(f"Skills extracted for {len(covered)} of {len(posts)} postings; "
                         "skill shares use all analysed postings as the denominator.")
+    if counts["screened"] and len(posts) < SETTINGS.min_postings:
+        warnings.append(f"After screening, only {len(posts)} postings are the target role; "
+                        "findings are directional.")
     return {"stats": stats, "warnings": warnings}
 
 
@@ -369,14 +413,23 @@ def write_brief(state: ScoutState) -> dict:
     stats: MarketStats = state["stats"]
     warnings: list[str] = []
     ev_by_id = {e.id: e for e in stats.evidence}
+    sal_ev = ev_by_id.get("salary")
+    sal_conf = sal_ev.confidence if sal_ev else "Low"
+    if stats.salary_sample < MIN_SALARIES_FOR_BAND:
+        sal_status = "withheld"
+    elif sal_conf == "Low":
+        sal_status = "indicative"
+    else:
+        sal_status = "recommended"
     draft: Optional[BriefDraft] = None
     if stats.analysed_postings > 0:
         payload = {
             "role": req.role, "location": req.location or f"all of {req.country_code.upper()}",
             "seniority": req.seniority, "work_mode": req.work_mode,
-            "evidence": [e.model_dump() for e in stats.evidence],
-            "top_skills": [s.model_dump() for s in stats.top_skills[:10]],
+            "evidence": [e.model_dump(exclude={"posting_ids"}) for e in stats.evidence],
+            "top_skills": [s.model_dump(exclude={"posting_ids"}) for s in stats.top_skills[:10]],
             "titles": stats.top_titles, "warnings": state.get("warnings", []),
+            "salary_band_status": sal_status,
         }
         try:
             draft = llm.structured(BriefDraft, [SystemMessage(prompts.BRIEF_SYSTEM),
@@ -393,16 +446,21 @@ def write_brief(state: ScoutState) -> dict:
             warnings.append(f"Dropped an insight citing unknown evidence '{i.evidence_id}'.")
             continue
         insights.append(Insight(statement=i.statement, confidence=e.confidence,
-                                supporting_postings=e.n_postings, evidence_id=e.id))
+                                supporting_postings=e.n_postings, evidence_id=e.id,
+                                posting_ids=e.posting_ids, sources=_sources(state, e.posting_ids)))
     known = {canonical_skill(s.skill): s.skill for s in stats.top_skills}
     lead = [known[canonical_skill(s)] for s in draft.lead_skills if canonical_skill(s) in known]
     lead = list(dict.fromkeys(lead)) or [s.skill for s in stats.top_skills[:5]]
 
     rec = Recommendations(
         job_title=draft.suggested_job_title, title_rationale=draft.title_rationale,
-        salary_band=SalaryBand(currency=stats.currency, period="year", low=_r(stats.salary_p25),
-                               high=_r(stats.salary_p75), median=_r(stats.salary_median),
-                               based_on_postings=stats.salary_sample, rationale=draft.salary_rationale),
+        salary_band=SalaryBand(
+            currency=stats.currency, period="year",
+            low=None if sal_status == "withheld" else _r(stats.salary_p25),
+            high=None if sal_status == "withheld" else _r(stats.salary_p75),
+            median=None if sal_status == "withheld" else _r(stats.salary_median),
+            based_on_postings=stats.salary_sample, confidence=sal_conf, status=sal_status,
+            rationale=_salary_note(sal_status, stats.salary_sample, draft.salary_rationale)),
         lead_skills=lead[:6])
     brief = MarketBrief(
         role=req.role, location=req.location or f"All of {req.country_code.upper()}",
@@ -419,6 +477,25 @@ def write_brief(state: ScoutState) -> dict:
             confidence_rules=CONFIDENCE_RULES))
     _save_prefs(state.get("user_id", "default"), req, stats.currency)
     return {"brief": brief, "brief_markdown": render_markdown(brief, stats), "warnings": warnings}
+
+
+MIN_SALARIES_FOR_BAND = 5
+
+
+def _salary_note(status: str, n: int, model_note: str) -> str:
+    if status == "withheld":
+        return (f"No band suggested: only {n} postings disclose usable pay. "
+                "Benchmark with another salary source before advising the client.")
+    if status == "indicative":
+        return (f"Indicative only (Low confidence, {n} disclosed salaries): validate with another "
+                f"source before sharing with the client. {model_note}")
+    return model_note
+
+
+def _sources(state: ScoutState, ids: list[str], k: int = 3) -> list[PostingRef]:
+    by_id = {p.id: p for p in state.get("postings", [])}
+    return [PostingRef(id=i, title=by_id[i].title, company=by_id[i].company, url=by_id[i].url)
+            for i in ids[:k] if i in by_id]
 
 
 def _r(x: Optional[float]) -> Optional[float]:

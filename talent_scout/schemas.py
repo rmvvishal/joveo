@@ -104,6 +104,10 @@ class Posting(BaseModel):
 # ---------------------------------------------------------------------------
 class PostingSkills(BaseModel):
     posting_id: str
+    relevance: Literal["relevant", "adjacent", "off_target", "unknown"] = Field(
+        default="unknown",
+        description="relevant = the target role (any seniority); adjacent = a related but different "
+                    "role; off_target = a different profession.")
     skills: list[str] = Field(description="Canonical skill names required or preferred in this posting.")
     pay_period: Literal["hour", "day", "month", "year", "unknown"] = Field(
         default="unknown", description="Pay period if the text states one, else 'unknown'.")
@@ -117,6 +121,7 @@ class SkillCount(BaseModel):
     skill: str
     postings: int
     share: float
+    posting_ids: list[str] = Field(default_factory=list)
 
 
 class EvidenceItem(BaseModel):
@@ -126,10 +131,14 @@ class EvidenceItem(BaseModel):
     fact: str
     n_postings: int
     confidence: Confidence
+    posting_ids: list[str] = Field(default_factory=list)  # the postings behind the fact
 
 
 class MarketStats(BaseModel):
     total_fetched: int
+    screened_postings: int = 0      # postings the LLM classified for relevance
+    adjacent_excluded: int = 0
+    off_target_excluded: int = 0
     relevant_postings: int
     analysed_postings: int
     newest_posting: str = ""
@@ -178,11 +187,20 @@ class BriefDraft(BaseModel):
     hiring_outlook: OutlookDraft
 
 
+class PostingRef(BaseModel):
+    id: str
+    title: str
+    company: str
+    url: str = ""
+
+
 class Insight(BaseModel):
     statement: str
     confidence: Confidence
     supporting_postings: int
     evidence_id: str
+    posting_ids: list[str] = Field(default_factory=list, description="Every posting behind this insight.")
+    sources: list[PostingRef] = Field(default_factory=list, description="Up to 3 example postings with links.")
 
 
 class SalaryBand(BaseModel):
@@ -192,6 +210,10 @@ class SalaryBand(BaseModel):
     high: Optional[float]
     median: Optional[float]
     based_on_postings: int
+    confidence: Confidence = "Low"
+    # recommended: safe to share; indicative: Low confidence, validate before sharing;
+    # withheld: too few disclosed salaries to suggest a band at all.
+    status: Literal["recommended", "indicative", "withheld"] = "withheld"
     rationale: str
 
 
@@ -224,4 +246,6 @@ class MarketBrief(BaseModel):
     insights: list[Insight]
     recommendations: Recommendations
     hiring_outlook: OutlookDraft
+    outlook_basis: str = ("Based on advertised demand only (posting volume, recency, employer spread, "
+                          "pay). Candidate supply is not measured, so scarcity is inferred, not observed.")
     run_notes: RunNotes

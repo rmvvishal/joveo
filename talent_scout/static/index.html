@@ -79,6 +79,8 @@
   .b-High { background: var(--ok-soft); color: var(--ok); }
   .b-Medium { background: var(--warn-soft); color: var(--warn); }
   .b-Low { background: var(--bad-soft); color: var(--bad); }
+  .src { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .src a { margin-right: 4px; }
   .conf .n { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
   .rec dl { margin: 0; }
   .rec dt { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; margin-top: 16px; }
@@ -196,7 +198,9 @@ function renderBrief(step) {
   stop(); busy(false);
   const b = step.brief, r = b.recommendations, sb = r.salary_band, n = b.run_notes;
   const oCls = 'o-' + b.hiring_outlook.label.split(' ')[0];
-  const band = sb.low != null ? money(sb.low, sb.currency) + ' – ' + money(sb.high, sb.currency) : null;
+  const band = sb.status !== 'withheld' && sb.low != null ? money(sb.low, sb.currency) + ' – ' + money(sb.high, sb.currency) : null;
+  const bandTag = sb.status === 'recommended' ? '' : sb.status === 'indicative'
+    ? '<span class="badge b-Low">Indicative only</span>' : '<span class="badge b-Low">Withheld</span>';
   const qa = n.questions_asked.map((q, i) => `<li><b>Q:</b> ${esc(q)}<br><b>A:</b> ${esc(n.answers_given[i])}</li>`).join('');
   const tables = mdSection(step.markdown, '### Most-requested skills', '## Run notes');
   out.innerHTML = `
@@ -206,24 +210,24 @@ function renderBrief(step) {
       ${step.sample ? '<span class="tag">Recorded sample run</span>' : ''}
     </div>
     <div class="outlook ${oCls}"><div><div style="font-size:12px;opacity:.8">Hiring outlook</div><b>${esc(b.hiring_outlook.label)}</b></div>
-      <div>${esc(b.hiring_outlook.reason)}</div></div>
+      <div>${esc(b.hiring_outlook.reason)}<div style="font-size:12px;opacity:.75;margin-top:4px">${esc(b.outlook_basis || '')}</div></div></div>
     <p class="summary">${esc(b.summary)}</p>
     <div class="kpis">
       <div class="kpi"><div class="v">${n.postings_analysed}</div><div class="l">relevant postings analysed</div></div>
-      <div class="kpi"><div class="v">${sb.median != null ? money(sb.median, sb.currency) : 'n/a'}</div><div class="l">median annual pay (${sb.based_on_postings} ads list pay)</div></div>
-      <div class="kpi"><div class="v">${band || 'n/a'}</div><div class="l">suggested salary band</div></div>
+      <div class="kpi"><div class="v">${sb.based_on_postings}</div><div class="l">ads with usable disclosed pay</div></div>
+      <div class="kpi"><div class="v">${band || 'Withheld'}</div><div class="l">salary band · ${esc(sb.confidence || '')} confidence</div></div>
       <div class="kpi"><div class="v">${n.questions_asked.length}</div><div class="l">clarifying questions asked</div></div>
     </div>
   </section>
   <div class="grid2">
     <section class="card"><p class="section-title">Insights</p>
-      ${b.insights.map(i => `<div class="insight"><p>${esc(i.statement)}</p>
+      ${b.insights.map(i => `<div class="insight"><p>${esc(i.statement)}${(i.sources || []).length ? `<span class="src">Sources: ${i.sources.map((s, k) => s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title + ' · ' + s.company)}">${k + 1}</a>` : `<code>${esc(s.id)}</code>`).join(' ')}${i.supporting_postings > i.sources.length ? ` · ${i.posting_ids.length} posting ids in JSON` : ''}</span>` : ''}</p>
         <div class="conf"><span class="badge b-${i.confidence}">${i.confidence}</span><span class="n">${i.supporting_postings} postings</span></div></div>`).join('')}
     </section>
     <section class="card rec"><p class="section-title">Recommendations</p><dl>
       <dt>Job title</dt><dd class="big">${esc(r.job_title)}</dd><dd class="muted">${esc(r.title_rationale)}</dd>
       <dt>Salary band (${esc(sb.currency)} per ${esc(sb.period)})</dt>
-      <dd class="big">${band || 'Not enough pay data'}</dd><dd class="muted">${esc(sb.rationale)}</dd>
+      <dd class="big">${band || 'No band suggested'} ${bandTag}</dd><dd class="muted">${esc(sb.rationale)}</dd>
       <dt>Lead the job description with</dt><dd><div class="skills">${r.lead_skills.map(s => `<span class="skill">${esc(s)}</span>`).join('')}</div></dd>
     </dl></section>
   </div>

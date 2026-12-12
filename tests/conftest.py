@@ -67,6 +67,8 @@ class FakeLLM:
             rows = [json.loads(line) for line in text.split("\n") if line.startswith("{")]
             return BatchExtraction(postings=[PostingSkills(
                 posting_id=r["posting_id"],
+                relevance="off_target" if "Accountant" in r["title"] else
+                          "adjacent" if "Business Analyst" in r["title"] else "relevant",
                 skills=[s for s in SKILL_POOL if s.lower() in r["description"].lower()]) for r in rows])
         if schema is BriefDraft:
             if self.brief_fails:
@@ -127,7 +129,7 @@ def fake_llm(monkeypatch):
 
 @pytest.fixture
 def fake_jobs(monkeypatch):
-    def _install(per_call=60, fail=False, overlap=True):
+    def _install(per_call=60, fail=False, overlap=True, extra=None):
         calls = []
 
         def impl(what, country, where="", max_days_old=30, pages=1):
@@ -139,7 +141,8 @@ def fake_jobs(monkeypatch):
                 raise jobs_api.JobsAPIError("HTTP 429 after 3 attempts")
             # Same seed/ids across calls when overlap=True -> exercises dedupe.
             prefix = "p" if overlap else f"q{len(calls)}_"
-            return make_postings(per_call, prefix=prefix, seed=len(calls) if not overlap else 0), per_call
+            found = make_postings(per_call, prefix=prefix, seed=len(calls) if not overlap else 0)
+            return found + list(extra or []), per_call
         monkeypatch.setattr(jobs_api, "_SEARCH_IMPL", impl)
         return calls
     return _install

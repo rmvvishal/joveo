@@ -76,7 +76,7 @@ def test_too_few_postings_broadens_twice_then_continues(fake_llm, fake_jobs):
     notes = result["brief"].run_notes
     assert notes.broaden_attempts == 2
     assert len(calls) == 6  # 3 fetch rounds x 2 tool calls
-    assert any("Only 5 relevant postings" in w for w in notes.warnings)
+    assert any("Only 5 postings matched" in w for w in notes.warnings)
     assert any("Broaden attempt 2" in a for a in notes.assumptions)
     # all insights on 5 postings are Low or Medium at best
     assert all(i.confidence == "Low" for i in result["brief"].insights)
@@ -149,3 +149,48 @@ def test_preferences_remembered_across_runs(fake_llm, fake_jobs):
     g = build_graph(store=store)
     g.invoke(initial_state("Data Analyst, Bangalore", user_id="u1"), _cfg())
     assert store.get(("preferences", "u1"), "defaults").value["currency"] == "INR"
+
+
+def test_llm_screening_drops_adjacent_and_off_target(fake_llm, fake_jobs):
+    from tests.conftest import make_postings
+    fake_llm(clear=True)
+    # 'Business Analyst' passes the 'analyst' keyword but is adjacent; accountants don't match at all.
+    extra = make_postings(8, title="Business Analyst", prefix="ba") + make_postings(4, title="Accountant", prefix="ac")
+    fake_jobs(per_call=60, extra=extra)
+    result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
+    stats, brief = result["stats"], result["brief"]
+    assert stats.analysed_postings == 60
+    assert stats.adjacent_excluded == 8 and stats.off_target_excluded == 4
+    assert stats.screened_postings == 72
+
+
+def test_skill_confidence_follows_mentions_and_insights_cite_postings(fake_llm, fake_jobs):
+    fake_llm(clear=True)
+    fake_jobs(per_call=60)
+    result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
+    for e in result["stats"].evidence:
+        if e.id.startswith("skill_"):
+            assert e.n_postings == len(e.posting_ids)
+            assert e.confidence == ("High" if e.n_postings >= 30 else "Medium" if e.n_postings >= 10 else "Low")
+    ins = next(i for i in result["brief"].insights if i.evidence_id == "skill_1")
+    assert ins.posting_ids and ins.sources and ins.sources[0].id in ins.posting_ids
+
+
+def test_salary_band_withheld_when_too_few_salaries(fake_llm, monkeypatch):
+    from tests.conftest import make_postings
+    fake_llm(clear=True)
+    from talent_scout import jobs_api
+
+    def impl(**k):
+        posts = make_postings(40)
+        for i, p in enumerate(posts):  # only 3 disclosed salaries
+            if i >= 3:
+                p.salary_min = p.salary_max = None
+            else:
+                p.salary_is_predicted = False
+        return posts, 40
+    monkeypatch.setattr(jobs_api, "_SEARCH_IMPL", impl)
+    result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
+    band = result["brief"].recommendations.salary_band
+    assert band.status == "withheld" and band.low is None and "No band" in band.rationale
+    assert "No band suggested" in result["brief_markdown"]

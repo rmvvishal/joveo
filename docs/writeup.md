@@ -53,9 +53,13 @@ in a LangGraph Store (`SqliteStore`) and used to fill gaps in later runs.
 
 ## Failure modes (honest)
 
-- **Relevance filter is crude.** A title keyword match lets in neighbours ("Business Analyst"
-  in a data-analyst search) and misses unusual titles. This shifts counts more than it shifts
-  conclusions, but it is the weakest link for traceability.
+- **Relevance relies on the model.** The LLM screens every posting as relevant, adjacent or
+  off-target, which removes neighbours such as "Business Analyst" in a data-analyst search. But
+  that judgement has not been measured against a labelled set, and the cheap title-keyword match
+  that decides whether to broaden can still under- or over-count.
+- **Salary bands from thin data.** Disclosure is often low. Bands from fewer than 5 salaries are
+  withheld, and Low-confidence bands are marked indicative only, but even a Medium band may not
+  represent the whole market.
 - **Salary normalisation guesses.** If an ad does not state the pay period, it is inferred
   from magnitude. Day rates and monthly salaries can be misread, and conversions use fixed FX
   rates. Disclosure is often low (and Adzuna's predicted salaries are excluded), so salary
@@ -72,8 +76,8 @@ in a LangGraph Store (`SqliteStore`) and used to fill gaps in later runs.
 
 ## What's next
 
-1. A better relevance step: have the LLM classify titles in the batch pass (relevant /
-   adjacent / off-target) instead of a keyword match, and report the rejected share.
+1. Measure the relevance screening against a small labelled set of postings, and use its
+   verdicts (not only title keywords) to decide when to broaden.
 2. Fetch full descriptions (or a second source) for better skill coverage.
 3. Durable checkpoints (`SqliteSaver`/Postgres) and a deployed web app.
 4. Supply-side signals (e.g. candidate counts or historical posting duration) to ground the

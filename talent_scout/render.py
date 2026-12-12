@@ -13,12 +13,19 @@ def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
     sb = r.salary_band
     out = [f"# Talent Market Brief: {b.role}, {b.location}", "", "## Summary", b.summary, "",
            f"## Hiring outlook: **{b.hiring_outlook.label}**", b.hiring_outlook.reason, "",
-           "## Insights", "", "| # | Insight | Confidence | Postings |", "|---|---|---|---|"]
+           f"_{b.outlook_basis}_", "",
+           "## Insights", "", "| # | Insight | Confidence | Postings | Example sources |", "|---|---|---|---|---|"]
     for i, ins in enumerate(b.insights, 1):
-        out.append(f"| {i} | {ins.statement} | {_BADGE[ins.confidence]} | {ins.supporting_postings} |")
-    band = (f"{fmt_money(sb.low, sb.currency)} to {fmt_money(sb.high, sb.currency)} per {sb.period} "
-            f"(median {fmt_money(sb.median, sb.currency)}, from {sb.based_on_postings} postings)"
-            if sb.median is not None else "Not enough disclosed pay to recommend a band.")
+        src = " ".join(f"[{k}]({s.url})" if s.url else f"`{s.id}`" for k, s in enumerate(ins.sources, 1))
+        out.append(f"| {i} | {ins.statement} | {_BADGE[ins.confidence]} | {ins.supporting_postings} | {src} |")
+    if sb.status == "withheld":
+        band = "No band suggested"
+    else:
+        band = (f"{fmt_money(sb.low, sb.currency)} to {fmt_money(sb.high, sb.currency)} per {sb.period} "
+                f"(median {fmt_money(sb.median, sb.currency)}, from {sb.based_on_postings} postings, "
+                f"{sb.confidence} confidence)")
+        if sb.status == "indicative":
+            band = "Indicative only: " + band
     out += ["", "## Recommendations",
             f"- **Job title:** {r.job_title}. {r.title_rationale}",
             f"- **Salary band:** {band}. {sb.rationale}",
@@ -31,8 +38,12 @@ def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
         out += [f"| {e} | {c} |" for e, c in stats.top_employers[:8]]
     n = b.run_notes
     out += ["", "## Run notes",
-            f"- Postings: {n.postings_fetched} fetched (deduplicated), {n.postings_relevant} relevant, "
-            f"{n.postings_analysed} analysed",
+            f"- Postings: {n.postings_fetched} fetched (deduplicated), {n.postings_relevant} judged the "
+            f"target role and analysed"
+            + (f"; {stats.adjacent_excluded} adjacent-role and {stats.off_target_excluded} off-target "
+               f"postings excluded after the model screened {stats.screened_postings}"
+               if stats and stats.screened_postings else ""),
+            "- Every insight lists the posting ids behind it in brief.json; `postings.csv` is the full audit trail",
             f"- Search broadened {n.broaden_attempts} time(s); Adzuna API calls: {n.api_calls} "
             f"(+{n.api_cache_hits} pages from cache)",
             "- Queries: " + ("; ".join(f"`{q}`" for q in n.search_queries) or "none")]

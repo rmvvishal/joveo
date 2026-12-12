@@ -54,8 +54,15 @@ it while staying on the same role: adjacent or more general title variants emplo
 (e.g. "petroleum geologist" -> "geologist", "geoscientist"), and extra title keywords
 that should count as relevant. Do not switch to a different profession."""
 
-BATCH_SYSTEM = """You extract skills from job postings.
-For each posting, list the concrete skills it requires or prefers: tools, technologies,
+BATCH_SYSTEM = """You screen and analyse job postings for a target role.
+For each posting, first judge relevance to the target role from its title, company and text:
+- "relevant": the same job as the target role (any seniority, any title wording; e.g. for
+  Data Analyst: "Analyst - Data & Reporting", "Senior Data Analyst", "Product Analyst" if the work
+  is data analysis);
+- "adjacent": a related but different job (e.g. Business Analyst, Data Engineer, Data Scientist
+  for a Data Analyst search);
+- "off_target": a different profession, or a recruiter's or training ad, not a real vacancy.
+Then list the concrete skills it requires or prefers: tools, technologies,
 languages, methods, certifications, and named domain skills (e.g. "SQL", "Power BI",
 "AutoCAD", "Stakeholder management"). Use the common canonical name
 ("PostgreSQL" not "Postgres", "Excel" not "MS Excel"). List each skill once per posting.
@@ -75,8 +82,11 @@ Write:
   salary band will stand out."). Cover demand, pay and skills when evidence exists.
 - suggested_job_title: the clearest title for the ad, ideally one that appears in the titles evidence.
 - lead_skills: 3-6 skills from the skills evidence to lead the job description with.
-- salary_rationale: one line; if salary evidence is missing or Low confidence, say so.
-- hiring_outlook: exactly one label with a one-line reason citing evidence:
+- salary_rationale: one line. `salary_band_status` decides what you may say: "recommended" = a
+  band can be advised; "indicative" = call it indicative only and say it needs validation;
+  "withheld" = no band can be advised, say pay data is too thin.
+- hiring_outlook: exactly one label with a one-line reason citing evidence. The data shows
+  employer DEMAND only, not candidate supply: phrase the reason as what demand signals suggest.
   * Favourable - plenty of talent relative to demand; standard pay is competitive
     (e.g. moderate posting volume, broad/common skills, many older postings still open).
   * Competitive - many employers chasing the same profile; pay and ad quality matter

@@ -45,8 +45,8 @@ graph TD
 | `review_plan` | Optional second pause: approve or edit the plan (`--review-plan`). |
 | `fetch` | The model, with the `search_jobs` `@tool` bound, decides which searches to run (titles, pages) within an API call budget. Results are deduplicated by Adzuna id and by title+company+location. |
 | `broaden` | If relevant postings < `MIN_POSTINGS`: attempt 1 widens the date range and adds adjacent titles, attempt 2 widens to the whole country. At most twice, then continue and say so. |
-| `prepare_analysis` → `analyse_batch` | Postings are split into batches of `BATCH_SIZE` (50) and analysed **in parallel** with LangGraph's `Send` API. The LLM extracts canonical skills and any stated pay period per posting. |
-| `merge_analysis` | Plain Python computes all statistics: volume, recency, top employers, salary median and middle 50%, pay disclosure, skill counts (once per posting, with variants such as Postgres/PostgreSQL merged). Each fact becomes an *evidence item* with a posting count and confidence. |
+| `prepare_analysis` → `analyse_batch` | The posting pool (title-keyword matches first, then the rest) is split into batches of `BATCH_SIZE` (50) and analysed **in parallel** with LangGraph's `Send` API. For each posting the LLM judges relevance to the target role (relevant / adjacent / off-target), extracts canonical skills, and notes any stated pay period. |
+| `merge_analysis` | Keeps only postings the model judged relevant (title-keyword fallback for any it couldn't classify). Plain Python computes all statistics: volume, recency, top employers, salary median and middle 50%, pay disclosure, skill counts (once per posting, with variants such as Postgres/PostgreSQL merged). Each fact becomes an *evidence item* with a posting count and confidence. |
 | `write_brief` | LLM writes a `BriefDraft` (Pydantic structured output) that must cite evidence ids. Code then attaches the numbers and confidence tags, drops anything that cites unknown evidence, and renders Markdown. |
 
 **Why numbers are computed in code, not by the LLM:** the brief must be traceable. The LLM
@@ -54,8 +54,17 @@ only chooses which evidence to highlight and how to phrase it; posting counts, s
 and confidence levels come from `processing.py`.
 
 **Confidence rules** (set in code, stated in every brief): High ≥ 30 postings behind the fact,
-Medium 10-29, Low < 10. Downgraded one level when the sample covers under 40% of relevant
-postings (e.g. salary disclosed by few ads). A skill seen in fewer than 5 postings is always Low.
+Medium 10-29, Low < 10. For a skill, that is the number of postings that mention it. A salary
+figure is downgraded one level when disclosed pay covers under 40% of relevant postings.
+
+**Salary band rules:** fewer than 5 disclosed salaries → no band is suggested (`withheld`);
+Low confidence → the band is marked *indicative only, validate before sharing*; otherwise it is
+`recommended`.
+
+**Audit trail:** every insight in `brief.json` lists the posting ids behind it plus up to 3
+example postings with links, and `--out` also writes `postings.csv`: every fetched posting with
+the model's relevance verdict, its skills, its salary fields and the evidence items that count it.
+Any number in the brief can be re-derived from that file.
 
 ### Requirement checklist
 
@@ -124,7 +133,9 @@ python -m talent_scout "Data Analyst, Bangalore"                 # clear: goes s
 python -m talent_scout "Engineer, Texas"                          # ambiguous: asks you questions
 python -m talent_scout "Engineer, Texas" --answers "Software" "Austin"   # answers supplied up front
 python -m talent_scout "Nurse, Leeds" --review-plan               # approve/edit the plan first
-python -m talent_scout "Data Analyst, Bangalore" --out samples/my_run    # save brief.json/.md
+python -m talent_scout "Data Analyst, Bangalore" --out samples/my_run    # save brief + postings.csv
+python -m talent_scout "Data Analyst, Bangalore" --replay samples/1_clear_data_analyst_bangalore/brief.json --out samples/x
+                                                     # re-run recorded searches from the local cache: 0 API calls
 ```
 Add `-v` to see what each node is doing.
 
@@ -196,10 +207,12 @@ tests/           offline tests for the graph, processing, API client and web UI
 - **Salary period heuristic.** When an ad does not state its pay period, the period is guessed
   from the magnitude (e.g. < USD 150 → hourly). Unusual cases (UK day rates without a stated
   period) can be misread. Currency conversion uses fixed approximate rates.
-- **Relevance is a title keyword match**, which can let in some off-target titles
-  (e.g. "Business Analyst" for a data-analyst search) or miss creative titles.
-- **Hiring outlook is an LLM judgement** over the evidence (with a rubric), not a model of
-  talent supply; Adzuna has postings (demand), not candidate supply.
+- **Relevance depends on the model's judgement.** Every posting is screened by the LLM
+  (relevant / adjacent / off-target); the fast title-keyword match is only used to decide
+  whether to broaden the search and as a fallback. The screening is not yet checked against a
+  labelled set.
+- **Hiring outlook reflects demand only.** Adzuna has postings (demand), not candidate supply,
+  so the outlook is the LLM's reading of demand signals against a rubric. Every brief says so.
 - **Paused runs live in memory** (`MemorySaver`): restarting the web server loses paused runs.
   A `SqliteSaver` would make them durable.
 - Seniority and work mode are captured but only used in planning, not as hard filters.
