@@ -18,6 +18,8 @@ def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
     for i, ins in enumerate(b.insights, 1):
         src = " ".join(f"[{k}]({s.url})" if s.url else f"`{s.id}`" for k, s in enumerate(ins.sources, 1))
         out.append(f"| {i} | {ins.statement} | {_BADGE[ins.confidence]} | {ins.supporting_postings} | {src} |")
+    if not b.insights:
+        out[-2:] = ["_No insights: there were no relevant postings to analyse._"]
     if sb.status == "withheld":
         band = "No band suggested"
     else:
@@ -29,7 +31,7 @@ def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
     out += ["", "## Recommendations",
             f"- **Job title:** {r.job_title}. {r.title_rationale}",
             f"- **Salary band:** {band}. {sb.rationale}",
-            f"- **Lead skills:** {', '.join(r.lead_skills)}"]
+            f"- **Lead skills:** {', '.join(r.lead_skills) or 'none (no data)'}"]
     if stats and stats.top_skills:
         out += ["", "### Most-requested skills", "", "| Skill | Postings | Share |", "|---|---|---|"]
         out += [f"| {s.skill} | {s.postings} | {round(s.share * 100)}% |" for s in stats.top_skills[:10]]

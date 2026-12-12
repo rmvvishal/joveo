@@ -142,3 +142,20 @@ def test_global_call_cap_survives_per_run_resets(isolated_settings):
     with pytest.raises(jobs_api.JobsAPIError):  # ...but not the global cap
         jobs_api.adzuna_search("b", "in", client=client)
     assert n["n"] == 1
+
+
+def test_adzuna_429_stops_after_one_retry_and_skips_later_queries():
+    n = {"n": 0}
+
+    def handler(request):
+        n["n"] += 1
+        return httpx.Response(429)
+
+    client = httpx.Client(transport=httpx.MockTransport(handler))
+    jobs_api.CALLS.budget = 6
+    with pytest.raises(jobs_api.JobsAPIError, match="429"):
+        jobs_api.adzuna_search("x", "us", "Austin", client=client, sleep=lambda s: None)
+    assert n["n"] == 2 and jobs_api.CALLS.rate_limited  # one retry, not the whole budget
+    with pytest.raises(jobs_api.JobsAPIError, match="already reached"):
+        jobs_api.adzuna_search("y", "us", "Austin", client=client, sleep=lambda s: None)
+    assert n["n"] == 2

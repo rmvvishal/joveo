@@ -209,6 +209,7 @@ def fetch(state: ScoutState) -> dict:
 
     # The budget is enforced inside the client too, so a greedy plan can't overspend.
     jobs_api.CALLS.network, jobs_api.CALLS.cached, jobs_api.CALLS.auth_failed = 0, 0, False
+    jobs_api.CALLS.rate_limited = False
     jobs_api.CALLS.budget = remaining
     fetched = []
     queries, failures = [], 0
@@ -315,7 +316,7 @@ def _screening_pool(state: ScoutState):
 def prepare_analysis(state: ScoutState) -> dict:
     n = state.get("relevant_count", 0)
     warnings = []
-    if n < SETTINGS.min_postings:
+    if 0 < n < SETTINGS.min_postings:
         warnings.append(
             f"Only {n} postings matched the role's title keywords after {state.get('broaden_attempts', 0)} "
             f"broaden attempt(s) (target {SETTINGS.min_postings}); findings are directional.")
@@ -383,14 +384,34 @@ def merge_analysis(state: ScoutState) -> dict:
 # ---------------------------------------------------------------------------
 # Step 5: structured brief
 # ---------------------------------------------------------------------------
-def _fallback_draft(stats: MarketStats, req: HiringRequest) -> BriefDraft:
+def _no_data_reason(state: ScoutState) -> str:
+    errors = [w for w in state.get("warnings", []) if w.startswith("ERROR")]
+    if errors:
+        msg = errors[0].split(": ", 1)[-1]
+        return f"The job search failed ({msg})"
+    if state.get("postings"):
+        return "None of the postings found were the target role after screening"
+    return "The job search returned no postings for this role and location"
+
+
+def _fallback_draft(stats: MarketStats, req: HiringRequest, no_data_reason: str = "") -> BriefDraft:
     """Deterministic brief used when there is no data or the LLM fails."""
     ev = stats.evidence
     n = stats.analysed_postings
+    where = req.location or req.country_code.upper()
     if n == 0:
-        outlook = OutlookDraft(label="Hard to fill",
-                               reason="No relevant postings were found, so this is a placeholder, not evidence.")
-    elif n < 10:
+        reason = no_data_reason or "No relevant postings were found"
+        # model_construct: a no-data brief can't meet the LLM schema's minimums (3 insights, 1 skill).
+        return BriefDraft.model_construct(
+            summary=(f"No market brief for {req.role} in {where}: {reason[0].lower() + reason[1:]}. "
+                     "Nothing below is evidence. Try again later, broaden the role or location, "
+                     "or open one of the recorded sample runs."),
+            insights=[],  # the outlook carries the reason; repeating it as an insight adds nothing
+            suggested_job_title=req.role, title_rationale="From the request (no postings to compare).",
+            lead_skills=[], salary_rationale="No salary data.",
+            hiring_outlook=OutlookDraft(label="Not enough data", reason=f"{reason}."),
+        )
+    if n < 10:
         outlook = OutlookDraft(label="Hard to fill",
                                reason=f"Only {n} relevant postings: a niche market with little evidence.")
     else:
@@ -436,7 +457,7 @@ def write_brief(state: ScoutState) -> dict:
                                                 HumanMessage(json.dumps(payload, ensure_ascii=False))])
         except Exception as e:
             warnings.append(f"Brief writer failed ({type(e).__name__}); used a rule-based brief.")
-    draft = draft or _fallback_draft(stats, req)
+    draft = draft or _fallback_draft(stats, req, _no_data_reason(state) if not stats.analysed_postings else "")
 
     # Attach numbers and confidence from the evidence, never from the model.
     insights = []
@@ -484,7 +505,9 @@ MIN_SALARIES_FOR_BAND = 5
 
 def _salary_note(status: str, n: int, model_note: str) -> str:
     if status == "withheld":
-        return (f"No band suggested: only {n} postings disclose usable pay. "
+        if n == 0:
+            return "No postings with usable disclosed pay."
+        return (f"Only {n} postings disclose usable pay, too few for a band. "
                 "Benchmark with another salary source before advising the client.")
     if status == "indicative":
         return (f"Indicative only (Low confidence, {n} disclosed salaries): validate with another "

@@ -111,6 +111,7 @@ def isolated_settings(tmp_path):
     jobs_api.CALLS.network = jobs_api.CALLS.cached = 0
     jobs_api.CALLS.budget = None
     jobs_api.CALLS.auth_failed = False
+    jobs_api.CALLS.rate_limited = False
     jobs_api.CALLS.lifetime_network = 0
     yield SETTINGS
     for k, v in saved.items():

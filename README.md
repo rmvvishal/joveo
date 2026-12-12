@@ -197,7 +197,7 @@ tests/           offline tests for the graph, processing, API client and web UI
 | Vague request or vague answers | Asks again once more at most; then proceeds and lists the assumptions in run notes. |
 | Hourly vs annual vs monthly pay, missing pay | Uses the pay period stated in the ad when present, otherwise a magnitude heuristic; normalises to annual; drops implausible values; excludes Adzuna's *predicted* salaries; reports the disclosure share. |
 | Small API quota | Per-run call cap, disk cache, call count printed and stored in run notes. |
-| API rate limits, timeouts, errors | Exponential backoff on 429/5xx/timeouts; partial pages are kept; tool errors are returned to the graph as text, never raised; if the API is down the run still finishes with an empty-data brief that says so. |
+| API rate limits, timeouts, errors | Exponential backoff on 5xx and timeouts. A 429 is retried once; a second 429 means the quota or rate limit is reached, so the run stops calling instead of spending its budget on retries. Partial pages are kept, and tool errors are returned to the graph as text, never raised. If no postings come back, the brief's outlook is **Not enough data**, with the reason stated once, rather than a market verdict. |
 | LLM malformed output | `with_retry` (3 attempts), optional fallback model; per-batch failures are skipped and reported; brief writer failure falls back to a rule-based brief. |
 
 ## Known limitations

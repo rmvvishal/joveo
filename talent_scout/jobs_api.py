@@ -47,10 +47,11 @@ class CallCounter:
         self.cached = 0
         self.budget: Optional[int] = None  # max value of ``network``; None = unlimited
         self.auth_failed = False  # set on 401/403: stop calling, the keys are wrong
+        self.rate_limited = False  # set after a repeated 429: Adzuna's quota or rate limit is reached
         self.lifetime_network = 0  # never reset: enforces ADZUNA_GLOBAL_MAX_CALLS
 
     def can_call(self) -> bool:
-        if self.auth_failed:
+        if self.auth_failed or self.rate_limited:
             return False
         if SETTINGS.adzuna_global_max_calls and self.lifetime_network >= SETTINGS.adzuna_global_max_calls:
             return False
@@ -133,7 +134,7 @@ def adzuna_search(
 ) -> tuple[list[Posting], int]:
     """Fetch up to ``pages`` pages. Returns (postings, total_count_reported).
 
-    Cached pages cost no API call. Retries 429 / 5xx / timeouts with
+    Cached pages cost no API call. Retries a 429 once, and 5xx / timeouts with
     exponential backoff. If a later page fails or the call budget runs out,
     the pages already fetched are returned rather than raising.
     """
@@ -141,6 +142,8 @@ def adzuna_search(
         raise JobsAPIError("ADZUNA_APP_ID / ADZUNA_APP_KEY are not set (see .env.example)")
     if CALLS.auth_failed:
         raise JobsAPIError("skipped: Adzuna already rejected the keys in this run")
+    if CALLS.rate_limited:
+        raise JobsAPIError("skipped: Adzuna's rate limit or quota was already reached in this run")
     country = country.lower()
     if country not in ADZUNA_COUNTRIES:
         raise JobsAPIError(f"Country '{country}' is not supported by Adzuna")
@@ -161,6 +164,7 @@ def adzuna_search(
                 CALLS.cached += 1
             else:
                 last_err = ""
+                seen_429 = False
                 for attempt in range(max_retries):
                     if not CALLS.can_call():
                         last_err = "API call budget is used up"
@@ -170,7 +174,19 @@ def adzuna_search(
                     try:
                         resp = client.get(ADZUNA_URL.format(country=country, page=page), params={
                             **params, "app_id": SETTINGS.adzuna_app_id, "app_key": SETTINGS.adzuna_app_key})
-                        if resp.status_code == 429 or resp.status_code >= 500:
+                        if resp.status_code == 429:
+                            # Retry once: a burst limit may clear, a spent quota won't. Don't
+                            # burn the rest of the budget finding out.
+                            if seen_429:
+                                CALLS.rate_limited = True
+                                raise JobsAPIError(
+                                    "Adzuna refused the search (HTTP 429): its rate limit or quota is "
+                                    "reached. Try again later.")
+                            seen_429 = True
+                            last_err = "HTTP 429"
+                            sleep(2)
+                            continue
+                        if resp.status_code >= 500:
                             last_err = f"HTTP {resp.status_code}"
                             sleep(2 ** attempt)
                             continue

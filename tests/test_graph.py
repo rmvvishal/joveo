@@ -112,6 +112,11 @@ def test_api_failure_does_not_crash(fake_llm, fake_jobs):
     assert brief.run_notes.postings_analysed == 0
     assert brief.run_notes.broaden_attempts == 0  # API down: broadening skipped
     assert any("ERROR" in w for w in brief.run_notes.warnings)
+    # No data is reported as such, once, with the reason: not as a market verdict.
+    assert brief.hiring_outlook.label == "Not enough data"
+    assert "job search failed" in brief.hiring_outlook.reason and "429" in brief.hiring_outlook.reason
+    assert brief.insights == [] and brief.recommendations.salary_band.status == "withheld"
+    assert result["brief_markdown"].count("No relevant postings") == 0
 
 
 def test_brief_llm_failure_uses_rule_based_brief(fake_llm, fake_jobs):
@@ -192,5 +197,5 @@ def test_salary_band_withheld_when_too_few_salaries(fake_llm, monkeypatch):
     monkeypatch.setattr(jobs_api, "_SEARCH_IMPL", impl)
     result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
     band = result["brief"].recommendations.salary_band
-    assert band.status == "withheld" and band.low is None and "No band" in band.rationale
+    assert band.status == "withheld" and band.low is None and "too few for a band" in band.rationale
     assert "No band suggested" in result["brief_markdown"]
