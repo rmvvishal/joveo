@@ -82,6 +82,16 @@ def test_too_few_postings_broadens_twice_then_continues(fake_llm, fake_jobs):
     assert all(i.confidence == "Low" for i in result["brief"].insights)
 
 
+def test_run_never_exceeds_api_budget(fake_llm, fake_jobs, isolated_settings):
+    object.__setattr__(isolated_settings, "adzuna_max_calls", 3)
+    fake_llm(clear=True)
+    calls = fake_jobs(per_call=5)  # too few -> wants to broaden twice (6 calls)
+    result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
+    notes = result["brief"].run_notes
+    assert notes.api_calls <= 3 and len(calls) <= 3
+    assert any("budget" in w for w in notes.warnings)
+
+
 def test_large_volume_is_batched_in_parallel(fake_llm, fake_jobs):
     llm = fake_llm(clear=True)
     fake_jobs(per_call=130, overlap=False)  # 2 calls -> 260 unique postings

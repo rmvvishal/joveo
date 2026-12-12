@@ -4,12 +4,22 @@ The tool uses LangChain's "content_and_artifact" format: the model sees a short
 summary string (content), while the full postings travel as the ToolMessage
 ``artifact`` that the fetch node collects. This keeps hundreds of postings out
 of the model's context while still letting the model decide what to search.
+
+API quota protection (free Adzuna keys have small limits):
+* every page response is cached on disk, so re-running the same search costs
+  zero calls (``ADZUNA_CACHE_DIR``, ``ADZUNA_CACHE_TTL_HOURS``);
+* a per-run call budget (``ADZUNA_MAX_CALLS``) that the fetch node sets before
+  running tool calls; once spent, searches return what they have;
+* every real HTTP request (retries included) is counted in ``CALLS``.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
+from pathlib import Path
 from typing import Callable, Optional
 
 import httpx
@@ -22,13 +32,61 @@ log = logging.getLogger(__name__)
 
 ADZUNA_URL = "https://api.adzuna.com/v1/api/jobs/{country}/search/{page}"
 RESULTS_PER_PAGE = 50  # Adzuna's maximum
-MAX_PAGES_PER_QUERY = 4
+MAX_PAGES_PER_QUERY = 2
 
 
 class JobsAPIError(RuntimeError):
     pass
 
 
+class CallCounter:
+    """Counts network calls and cache hits, and enforces a budget."""
+
+    def __init__(self) -> None:
+        self.network = 0
+        self.cached = 0
+        self.budget: Optional[int] = None  # max value of ``network``; None = unlimited
+
+    def can_call(self) -> bool:
+        return self.budget is None or self.network < self.budget
+
+
+CALLS = CallCounter()
+
+
+# ---------------------------------------------------------------------------
+# Disk cache
+# ---------------------------------------------------------------------------
+def _cache_path(country: str, page: int, params: dict) -> Path:
+    key = json.dumps({"c": country, "p": page, **{k: params.get(k) for k in
+                      ("what", "where", "max_days_old", "results_per_page")}}, sort_keys=True)
+    return Path(SETTINGS.adzuna_cache_dir) / f"{hashlib.sha256(key.encode()).hexdigest()[:24]}.json"
+
+
+def _cache_get(path: Path) -> Optional[dict]:
+    if not SETTINGS.adzuna_cache_dir or not path.exists():
+        return None
+    if time.time() - path.stat().st_mtime > SETTINGS.adzuna_cache_ttl_hours * 3600:
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _cache_put(path: Path, data: dict) -> None:
+    if not SETTINGS.adzuna_cache_dir:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data), encoding="utf-8")
+    except OSError as e:
+        log.warning("could not write cache: %s", e)
+
+
+# ---------------------------------------------------------------------------
+# Client
+# ---------------------------------------------------------------------------
 def _parse_result(r: dict, query: str) -> Posting:
     def _num(v):
         try:
@@ -57,7 +115,7 @@ def adzuna_search(
     country: str,
     where: str = "",
     max_days_old: int = 30,
-    pages: int = 2,
+    pages: int = 1,
     *,
     client: Optional[httpx.Client] = None,
     max_retries: int = 3,
@@ -65,8 +123,9 @@ def adzuna_search(
 ) -> tuple[list[Posting], int]:
     """Fetch up to ``pages`` pages. Returns (postings, total_count_reported).
 
-    Retries 429 / 5xx / timeouts with exponential backoff. If a later page
-    fails, the pages already fetched are returned rather than raising.
+    Cached pages cost no API call. Retries 429 / 5xx / timeouts with
+    exponential backoff. If a later page fails or the call budget runs out,
+    the pages already fetched are returned rather than raising.
     """
     if not (SETTINGS.adzuna_app_id and SETTINGS.adzuna_app_key):
         raise JobsAPIError("ADZUNA_APP_ID / ADZUNA_APP_KEY are not set (see .env.example)")
@@ -80,40 +139,44 @@ def adzuna_search(
     total = 0
     try:
         for page in range(1, max(1, min(pages, MAX_PAGES_PER_QUERY)) + 1):
-            params = {
-                "app_id": SETTINGS.adzuna_app_id,
-                "app_key": SETTINGS.adzuna_app_key,
-                "what": what,
-                "results_per_page": RESULTS_PER_PAGE,
-                "max_days_old": max_days_old,
-                "content-type": "application/json",
-            }
+            params = {"what": what, "results_per_page": RESULTS_PER_PAGE,
+                      "max_days_old": max_days_old, "content-type": "application/json"}
             if where:
                 params["where"] = where
-            data = None
-            last_err = ""
-            for attempt in range(max_retries):
-                try:
-                    resp = client.get(ADZUNA_URL.format(country=country, page=page), params=params)
-                    if resp.status_code == 429 or resp.status_code >= 500:
-                        last_err = f"HTTP {resp.status_code}"
+            cache_file = _cache_path(country, page, params)
+            data = _cache_get(cache_file)
+            if data is not None:
+                CALLS.cached += 1
+            else:
+                last_err = ""
+                for attempt in range(max_retries):
+                    if not CALLS.can_call():
+                        last_err = "API call budget for this run is used up"
+                        break
+                    CALLS.network += 1
+                    try:
+                        resp = client.get(ADZUNA_URL.format(country=country, page=page), params={
+                            **params, "app_id": SETTINGS.adzuna_app_id, "app_key": SETTINGS.adzuna_app_key})
+                        if resp.status_code == 429 or resp.status_code >= 500:
+                            last_err = f"HTTP {resp.status_code}"
+                            sleep(2 ** attempt)
+                            continue
+                        if resp.status_code >= 400:
+                            raise JobsAPIError(f"Adzuna HTTP {resp.status_code}: {resp.text[:200]}")
+                        data = resp.json()
+                        _cache_put(cache_file, data)
+                        break
+                    except (httpx.TimeoutException, httpx.TransportError) as e:
+                        last_err = type(e).__name__
                         sleep(2 ** attempt)
-                        continue
-                    if resp.status_code >= 400:
-                        raise JobsAPIError(f"Adzuna HTTP {resp.status_code}: {resp.text[:200]}")
-                    data = resp.json()
-                    break
-                except (httpx.TimeoutException, httpx.TransportError) as e:
-                    last_err = type(e).__name__
-                    sleep(2 ** attempt)
-                except ValueError as e:  # bad JSON
-                    last_err = f"invalid JSON: {e}"
-                    sleep(2 ** attempt)
-            if data is None:
-                if postings:  # keep partial results
-                    log.warning("page %s failed (%s); keeping %s postings", page, last_err, len(postings))
-                    break
-                raise JobsAPIError(f"Adzuna request failed after {max_retries} attempts: {last_err}")
+                    except ValueError as e:  # bad JSON
+                        last_err = f"invalid JSON: {e}"
+                        sleep(2 ** attempt)
+                if data is None:
+                    if postings:  # keep partial results
+                        log.warning("page %s failed (%s); keeping %s postings", page, last_err, len(postings))
+                        break
+                    raise JobsAPIError(f"Adzuna request failed: {last_err}")
             total = int(data.get("count") or 0)
             results = data.get("results") or []
             postings.extend(_parse_result(r, what) for r in results if r.get("title"))
@@ -138,15 +201,15 @@ def set_search_impl(fn) -> None:
 
 @tool(response_format="content_and_artifact")
 def search_jobs(what: str, country: str, where: str = "", max_days_old: int = 30,
-                pages: int = 2) -> tuple[str, list[Posting]]:
-    """Search live job postings on Adzuna.
+                pages: int = 1) -> tuple[str, list[Posting]]:
+    """Search live job postings on Adzuna. Each page is one API call; calls are limited.
 
     Args:
         what: job title or keywords, e.g. "data analyst".
         country: two-letter Adzuna country code, e.g. "in", "us", "gb".
         where: city or region; leave empty to search the whole country.
         max_days_old: only postings newer than this many days.
-        pages: pages of 50 results to fetch (1-4). Use more for common roles.
+        pages: pages of 50 results to fetch (1 or 2). Use 1 unless the role is very common.
     """
     try:
         found, total = _SEARCH_IMPL(what=what, country=country, where=where,

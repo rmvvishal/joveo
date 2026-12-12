@@ -42,10 +42,12 @@ Produce:
 - rationale: one line."""
 
 FETCH_SYSTEM = """You gather job postings by calling the `search_jobs` tool.
-Execute the search plan: call `search_jobs` once per title variant that has not been
-searched yet, using the plan's country, location and max_days_old. Use pages=3 or 4 for
-common roles or large markets, pages=1 or 2 for niche ones. Make all calls in this one turn
-(at most 6). Do not repeat a query listed as already run."""
+API calls are scarce: each page costs one call, and the remaining budget is given below.
+Execute the search plan: call `search_jobs` for the title variants that have not been
+searched yet, most important first, using the plan's country, location and max_days_old.
+Use pages=1 (50 postings) by default; pages=2 only for the main title of a very common role
+when budget allows. Make all calls in this one turn, at most 3, and never more pages in
+total than the remaining budget. Do not repeat a query listed as already run."""
 
 BROADEN_SYSTEM = """A job search returned too few relevant postings. Suggest how to broaden
 it while staying on the same role: adjacent or more general title variants employers use

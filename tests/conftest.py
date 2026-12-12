@@ -92,10 +92,25 @@ class FakeLLM:
                     return AIMessage(content="I will not call tools.")
                 return AIMessage(content="", tool_calls=[
                     {"name": "search_jobs", "id": "c1", "args": {"what": "data analyst", "country": "in",
-                                                                 "where": "Bangalore", "pages": 2}},
+                                                                 "where": "Bangalore", "pages": 1}},
                     {"name": "search_jobs", "id": "c2", "args": {"what": "analytics analyst", "country": "in",
-                                                                 "where": "Bangalore", "pages": 2}}])
+                                                                 "where": "Bangalore", "pages": 1}}])
         return _Bound()
+
+
+@pytest.fixture(autouse=True)
+def isolated_settings(tmp_path):
+    """Tests get their own cache dir and fake keys; settings restored afterwards."""
+    from talent_scout.config import SETTINGS
+    saved = dict(vars(SETTINGS))
+    for k, v in {"adzuna_cache_dir": str(tmp_path / "cache"), "adzuna_app_id": "id",
+                 "adzuna_app_key": "key"}.items():
+        object.__setattr__(SETTINGS, k, v)
+    jobs_api.CALLS.network = jobs_api.CALLS.cached = 0
+    jobs_api.CALLS.budget = None
+    yield SETTINGS
+    for k, v in saved.items():
+        object.__setattr__(SETTINGS, k, v)
 
 
 @pytest.fixture
@@ -113,8 +128,11 @@ def fake_jobs(monkeypatch):
     def _install(per_call=60, fail=False, overlap=True):
         calls = []
 
-        def impl(what, country, where="", max_days_old=30, pages=2):
+        def impl(what, country, where="", max_days_old=30, pages=1):
+            if not jobs_api.CALLS.can_call():  # behave like the real client for budgeting
+                raise jobs_api.JobsAPIError("API call budget for this run is used up")
             calls.append((what, where, max_days_old))
+            jobs_api.CALLS.network += 1
             if fail:
                 raise jobs_api.JobsAPIError("HTTP 429 after 3 attempts")
             # Same seed/ids across calls when overlap=True -> exercises dedupe.

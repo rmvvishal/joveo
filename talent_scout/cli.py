@@ -17,6 +17,7 @@ from pathlib import Path
 
 from langgraph.store.sqlite import SqliteStore
 
+from .config import SETTINGS
 from .graph import build_graph
 from .runner import run_scout
 
@@ -76,6 +77,8 @@ def main(argv=None) -> int:
         print("The run did not produce a brief.", file=sys.stderr)
         return 1
     print("\n" + state["brief_markdown"])
+    print(f"Adzuna API calls this run: {state.get('api_calls', 0)} "
+          f"(limit {SETTINGS.adzuna_max_calls}; {state.get('api_cache_hits', 0)} pages served from cache)")
     if len(transcript) == 1:
         transcript.append("No clarifying questions: the request was clear, so the agent went straight through.\n")
     if args.out:

@@ -210,6 +210,8 @@ class RunNotes(BaseModel):
     postings_analysed: int
     search_queries: list[str]
     broaden_attempts: int
+    api_calls: int = 0
+    api_cache_hits: int = 0
     assumptions: list[str]
     warnings: list[str]
     confidence_rules: str

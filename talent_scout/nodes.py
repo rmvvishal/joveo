@@ -175,12 +175,19 @@ def fetch(state: ScoutState) -> dict:
     """Let the model call the jobs tool, then dedupe into the posting pool."""
     p: SearchPlan = state["plan"]
     already = state.get("search_queries", [])
+    used = state.get("api_calls", 0)
+    remaining = SETTINGS.adzuna_max_calls - used
+    if remaining <= 0:
+        return {"budget_exhausted": True,
+                "warnings": [f"Adzuna call budget ({SETTINGS.adzuna_max_calls} per run) used up; "
+                             "no further searches."]}
     msgs = [SystemMessage(prompts.FETCH_SYSTEM),
-            HumanMessage(f"Search plan: {p.model_dump_json()}\nAlready run: {already or 'none'}")]
+            HumanMessage(f"Search plan: {p.model_dump_json()}\nAlready run: {already or 'none'}\n"
+                         f"Remaining API call budget: {remaining}")]
     tool_calls = []
     try:
         ai: AIMessage = llm.with_tools([jobs_api.search_jobs]).invoke(msgs)
-        tool_calls = [tc for tc in (ai.tool_calls or []) if tc["name"] == "search_jobs"][:6]
+        tool_calls = [tc for tc in (ai.tool_calls or []) if tc["name"] == "search_jobs"][:3]
     except Exception as e:
         log.warning("tool-calling LLM failed: %s", e)
     warnings: list[str] = []
@@ -188,15 +195,19 @@ def fetch(state: ScoutState) -> dict:
         warnings.append("Model made no tool calls; ran the search plan directly.")
         tool_calls = [{"name": "search_jobs", "id": f"auto{i}", "args": {
             "what": t, "country": p.country_code, "where": p.location,
-            "max_days_old": p.max_days_old, "pages": 2}}
+            "max_days_old": p.max_days_old, "pages": 1}}
             for i, t in enumerate(v for v in p.title_variants
-                                  if f"{v} | {p.location or p.country_code} | {p.max_days_old}d" not in already)]
+                                  if f"{v} | {p.location or p.country_code} | {p.max_days_old}d" not in already)][:3]
 
+    # The budget is enforced inside the client too, so a greedy plan can't overspend.
+    jobs_api.CALLS.network, jobs_api.CALLS.cached = 0, 0
+    jobs_api.CALLS.budget = remaining
     fetched = []
     queries, failures = [], 0
     for tc in tool_calls:
         args = dict(tc["args"])
         args["country"] = p.country_code  # guard against the model drifting
+        args["pages"] = max(1, min(int(args.get("pages") or 1), jobs_api.MAX_PAGES_PER_QUERY))
         result: ToolMessage = jobs_api.search_jobs.invoke({**tc, "args": args, "type": "tool_call"})
         queries.append(f"{args.get('what')} | {args.get('where') or p.country_code} | "
                        f"{args.get('max_days_old', 30)}d")
@@ -213,8 +224,14 @@ def fetch(state: ScoutState) -> dict:
         pool = (rel + rest)[:SETTINGS.max_postings]
         warnings.append(f"Capped the pool at {SETTINGS.max_postings} postings.")
     rel_count = len(relevant_postings(pool, p.relevance_keywords))
-    log.info("fetch: %s new, %s dupes, %s relevant", len(fetched), dropped, rel_count)
+    net, cached = jobs_api.CALLS.network, jobs_api.CALLS.cached
+    jobs_api.CALLS.budget = None
+    log.info("fetch: %s new, %s dupes, %s relevant, %s API calls, %s cached pages",
+             len(fetched), dropped, rel_count, net, cached)
     return {
+        "api_calls": used + net,
+        "api_cache_hits": state.get("api_cache_hits", 0) + cached,
+        "budget_exhausted": used + net >= SETTINGS.adzuna_max_calls,
         "postings": pool,
         "relevant_count": rel_count,
         "search_queries": queries,
@@ -228,6 +245,8 @@ def route_after_fetch(state: ScoutState) -> str:
         return "prepare_analysis"
     if state.get("fetch_failed") and not state.get("postings"):
         return "prepare_analysis"  # API is down / misconfigured: broadening won't help
+    if state.get("budget_exhausted"):
+        return "prepare_analysis"  # no API calls left to broaden with
     if state.get("broaden_attempts", 0) < SETTINGS.max_broaden_retries:
         return "broaden"
     return "prepare_analysis"
@@ -394,6 +413,7 @@ def write_brief(state: ScoutState) -> dict:
             postings_fetched=stats.total_fetched, postings_relevant=stats.relevant_postings,
             postings_analysed=stats.analysed_postings, search_queries=state.get("search_queries", []),
             broaden_attempts=state.get("broaden_attempts", 0),
+            api_calls=state.get("api_calls", 0), api_cache_hits=state.get("api_cache_hits", 0),
             assumptions=list(dict.fromkeys(state.get("assumptions", []))),
             warnings=list(dict.fromkeys(state.get("warnings", []) + warnings)),
             confidence_rules=CONFIDENCE_RULES))

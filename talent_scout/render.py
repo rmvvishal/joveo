@@ -33,7 +33,8 @@ def render_markdown(b: MarketBrief, stats: MarketStats | None = None) -> str:
     out += ["", "## Run notes",
             f"- Postings: {n.postings_fetched} fetched (deduplicated), {n.postings_relevant} relevant, "
             f"{n.postings_analysed} analysed",
-            f"- Search broadened {n.broaden_attempts} time(s)",
+            f"- Search broadened {n.broaden_attempts} time(s); Adzuna API calls: {n.api_calls} "
+            f"(+{n.api_cache_hits} pages from cache)",
             "- Queries: " + ("; ".join(f"`{q}`" for q in n.search_queries) or "none")]
     if n.questions_asked:
         out.append("- Clarifying questions:")

@@ -36,6 +36,9 @@ class ScoutState(TypedDict, total=False):
     search_queries: Annotated[list[str], operator.add]
     broaden_attempts: int
     fetch_failed: bool                    # every API call in the last fetch errored
+    api_calls: int                        # real Adzuna HTTP calls this run (budgeted)
+    api_cache_hits: int                   # pages served from the disk cache
+    budget_exhausted: bool                # no API calls left this run
 
     # --- analysis (Step 4) ------------------------------------------------
     batch_results: Annotated[list[PostingSkills], operator.add]  # fan-in from Send
@@ -59,4 +62,5 @@ class BatchInput(TypedDict):
 
 def initial_state(raw_request: str, user_id: str = "default", review_plan: bool = False) -> ScoutState:
     return ScoutState(raw_request=raw_request, user_id=user_id, review_plan_enabled=review_plan,
-                      clarify_rounds=0, broaden_attempts=0, postings=[])
+                      clarify_rounds=0, broaden_attempts=0, postings=[], api_calls=0,
+                      api_cache_hits=0)

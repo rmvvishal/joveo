@@ -43,7 +43,7 @@ graph TD
 | `clarify` | **Pause.** `interrupt()` shows 1-3 questions; the run is checkpointed and resumes with `Command(resume=answers)` on the same `thread_id`. Loops back to `intake` (max 2 rounds; after that it continues with recorded assumptions). |
 | `plan` | LLM drafts a `SearchPlan`: title variants, relevance keywords, date range, target count. |
 | `review_plan` | Optional second pause: approve or edit the plan (`--review-plan`). |
-| `fetch` | The model, with the `search_jobs` `@tool` bound, decides which searches to run (titles, pages). Results are deduplicated by Adzuna id and by title+company+location. |
+| `fetch` | The model, with the `search_jobs` `@tool` bound, decides which searches to run (titles, pages) within an API call budget. Results are deduplicated by Adzuna id and by title+company+location. |
 | `broaden` | If relevant postings < `MIN_POSTINGS`: attempt 1 widens the date range and adds adjacent titles, attempt 2 widens to the whole country. At most twice, then continue and say so. |
 | `prepare_analysis` → `analyse_batch` | Postings are split into batches of `BATCH_SIZE` (50) and analysed **in parallel** with LangGraph's `Send` API. The LLM extracts canonical skills and any stated pay period per posting. |
 | `merge_analysis` | Plain Python computes all statistics: volume, recency, top employers, salary median and middle 50%, pay disclosure, skill counts (once per posting, with variants such as Postgres/PostgreSQL merged). Each fact becomes an *evidence item* with a posting count and confidence. |
@@ -101,6 +101,21 @@ You need Python 3.10+ and two free API keys.
 To use Claude or OpenAI instead, set `LLM_MODEL=anthropic:claude-haiku-5-5` (with
 `ANTHROPIC_API_KEY`) or `LLM_MODEL=openai:gpt-5-mini` (with `OPENAI_API_KEY`).
 
+### Saving Adzuna API calls
+
+Free Adzuna keys have small quotas, so the agent is frugal:
+
+- **Each page of 50 postings is one call.** The model is told its remaining budget and
+  searches 1 page per title variant by default (at most 2 pages, at most 3 searches per fetch).
+- **Hard cap per run:** `ADZUNA_MAX_CALLS` (default 6), enforced inside the API client.
+  When it is used up the agent stops broadening and says so in the run notes.
+- **Disk cache:** every response is saved in `.cache/adzuna/` for 7 days, so re-running the
+  same search costs 0 calls.
+- **Every run prints its call count** and records it in the brief's run notes.
+
+A typical clear run uses 2-3 calls; a thin search that broadens twice uses at most 6.
+The two sample runs together need about 4-6 calls (12 in the very worst case).
+
 ## Run it
 
 **Command line**
@@ -154,6 +169,7 @@ tests/           offline tests for the graph, processing, API client and web UI
 | Niche role / small location | Broadens up to twice, then continues; the brief warns and confidence drops to Low. |
 | Vague request or vague answers | Asks again once more at most; then proceeds and lists the assumptions in run notes. |
 | Hourly vs annual vs monthly pay, missing pay | Uses the pay period stated in the ad when present, otherwise a magnitude heuristic; normalises to annual; drops implausible values; excludes Adzuna's *predicted* salaries; reports the disclosure share. |
+| Small API quota | Per-run call cap, disk cache, call count printed and stored in run notes. |
 | API rate limits, timeouts, errors | Exponential backoff on 429/5xx/timeouts; partial pages are kept; tool errors are returned to the graph as text, never raised; if the API is down the run still finishes with an empty-data brief that says so. |
 | LLM malformed output | `with_retry` (3 attempts), optional fallback model; per-batch failures are skipped and reported; brief writer failure falls back to a rule-based brief. |
 

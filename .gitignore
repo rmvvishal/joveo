@@ -7,4 +7,5 @@ venv/
 *.sqlite
 *.sqlite-*
 .scout_memory.db*
+.cache/
 *.pdf

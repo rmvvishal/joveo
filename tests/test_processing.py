@@ -63,8 +63,6 @@ def test_confidence_thresholds():
 
 
 def test_adzuna_retries_then_succeeds(monkeypatch):
-    object.__setattr__(jobs_api.SETTINGS, "adzuna_app_id", "id")
-    object.__setattr__(jobs_api.SETTINGS, "adzuna_app_key", "key")
     hits = {"n": 0}
 
     def handler(request):
@@ -86,11 +84,36 @@ def test_adzuna_retries_then_succeeds(monkeypatch):
 
 
 def test_adzuna_gives_up_cleanly():
-    object.__setattr__(jobs_api.SETTINGS, "adzuna_app_id", "id")
-    object.__setattr__(jobs_api.SETTINGS, "adzuna_app_key", "key")
     client = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
     with pytest.raises(jobs_api.JobsAPIError):
         jobs_api.adzuna_search("x", "in", client=client, sleep=lambda s: None)
     msg = jobs_api.search_jobs.invoke({"name": "search_jobs", "id": "1", "type": "tool_call",
                                        "args": {"what": "x", "country": "zz"}})
     assert msg.content.startswith("ERROR") and msg.artifact == []
+
+
+def _ok_handler(counter):
+    def handler(request):
+        counter["n"] += 1
+        return httpx.Response(200, json={"count": 1, "results": [{"id": counter["n"], "title": "Analyst"}]})
+    return handler
+
+
+def test_adzuna_disk_cache_makes_reruns_free():
+    n = {"n": 0}
+    client = httpx.Client(transport=httpx.MockTransport(_ok_handler(n)))
+    jobs_api.adzuna_search("analyst", "in", "Pune", client=client)
+    jobs_api.adzuna_search("analyst", "in", "Pune", client=client)
+    assert n["n"] == 1 and jobs_api.CALLS.network == 1 and jobs_api.CALLS.cached == 1
+    jobs_api.adzuna_search("analyst", "in", "Delhi", client=client)  # different query -> real call
+    assert n["n"] == 2
+
+
+def test_adzuna_call_budget_is_enforced():
+    n = {"n": 0}
+    client = httpx.Client(transport=httpx.MockTransport(_ok_handler(n)))
+    jobs_api.CALLS.budget = 1
+    jobs_api.adzuna_search("a", "in", client=client)
+    with pytest.raises(jobs_api.JobsAPIError, match="budget"):
+        jobs_api.adzuna_search("b", "in", client=client)
+    assert n["n"] == 1
