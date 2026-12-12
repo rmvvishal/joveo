@@ -53,7 +53,9 @@ class FakeLLM:
             answered = "Clarifying Q&A" in text and not self.vague_forever
             if self.clear or answered:
                 role, loc, cc = ("Data Analyst", "Bangalore", "in") if self.clear else ("Software Engineer", "Austin", "us")
-                return RequestAssessment(request=HiringRequest(role=role, location=loc, country_code=cc),
+                cur = getattr(self, "currency", "")  # simulate a model copying a remembered currency
+                return RequestAssessment(request=HiringRequest(role=role, location=loc, country_code=cc,
+                                                               currency=cur),
                                          is_clear=True, assumptions=["Full-time roles"])
             return RequestAssessment(request=HiringRequest(role="Engineer", location="Texas", country_code="us"),
                                      is_clear=False, ambiguities=["engineer type", "Texas scope"],

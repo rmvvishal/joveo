@@ -74,6 +74,12 @@ def intake(state: ScoutState) -> dict:
     if not req.currency and prefs.get("currency") and \
             ADZUNA_COUNTRIES.get(req.country_code) == prefs.get("currency"):
         req.currency = prefs["currency"]
+    # A remembered currency must not leak into another country's brief (e.g. USD from a Texas
+    # run onto a Bangalore one): keep a foreign currency only if this conversation asked for it.
+    local = ADZUNA_COUNTRIES.get(req.country_code)
+    said = (state["raw_request"] + " " + " ".join(state.get("answers_given", []))).lower()
+    if req.currency and local and req.currency.upper() != local and req.currency.lower() not in said:
+        req.currency = local
 
     # Code-level checks the model can't be trusted with.
     problems = []

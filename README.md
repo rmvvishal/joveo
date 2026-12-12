@@ -47,7 +47,7 @@ graph TD
 | `broaden` | If relevant postings < `MIN_POSTINGS`: attempt 1 widens the date range and adds adjacent titles, attempt 2 widens to the whole country. At most twice, then continue and say so. |
 | `prepare_analysis` → `analyse_batch` | The posting pool (title-keyword matches first, then the rest) is split into batches of `BATCH_SIZE` (50) and analysed **in parallel** with LangGraph's `Send` API. For each posting the LLM judges relevance to the target role (relevant / adjacent / off-target), extracts canonical skills, and notes any stated pay period. |
 | `merge_analysis` | Keeps only postings the model judged relevant (title-keyword fallback for any it couldn't classify). Plain Python computes all statistics: volume, recency, top employers, salary median and middle 50%, pay disclosure, skill counts (once per posting, with variants such as Postgres/PostgreSQL merged). Each fact becomes an *evidence item* with a posting count and confidence. |
-| `write_brief` | LLM writes a `BriefDraft` (Pydantic structured output) that must cite evidence ids. Code then attaches the numbers and confidence tags, drops anything that cites unknown evidence, and renders Markdown. |
+| `write_brief` | LLM writes a `BriefDraft` (Pydantic structured output) that must cite evidence ids. Code then checks every number in the model's text against the evidence (`claims.py`), replaces any text with an unsupported number by the computed fact, attaches the numbers and confidence tags, drops anything that cites unknown evidence, and renders Markdown. |
 
 **Why numbers are computed in code, not by the LLM:** the brief must be traceable. The LLM
 only chooses which evidence to highlight and how to phrase it; posting counts, salary figures
@@ -66,13 +66,45 @@ example postings with links, and `--out` also writes `postings.csv`: every fetch
 the model's relevance verdict, its skills, its salary fields and the evidence items that count it.
 Any number in the brief can be re-derived from that file.
 
+**Number checks:** the model is told to use only evidence numbers, and code verifies it. Every
+number in each insight must match a number in the evidence item it cites (allowing for
+rounding and "165k"-style shorthand); the summary, outlook reason, salary and title rationales
+may use any evidence. A text that fails is replaced by the computed fact, and the run notes say
+how many texts were checked and replaced (both samples: 10 and 11 checked, 0 replaced).
+Judgements without numbers ("demand is high") cannot be checked this way.
+
+**Hiring outlook basis:** posting data shows employer demand, not candidate supply. The brief
+uses demand signals plus how long ads stay open (`ad_age`: share of ads first posted 21+ days
+ago and still listed), the closest proxy for fill difficulty in posting data, and states in
+every brief that supply is not measured. No free API offers candidate supply; a CSM should check
+a source such as LinkedIn Talent Insights or a job board's resume database before calling talent scarce.
+
+**Relevance benchmark:** `eval/relevance_labels.csv` labels all 319 postings in the two samples
+as relevant or not, judged from title and employer (31 are marked borderline). The labels
+were drafted by Claude and should be spot-checked by a person. `python -m talent_scout.evaluation` scores the LLM screen
+against them and, as a baseline, the title-keyword match the agent used before the screen (offline, no API calls):
+
+| Sample | Method | Postings | Precision | Recall | Accuracy |
+|---|---|---|---|---|---|
+| Data Analyst, Bangalore | LLM screen | 134 | 80% | 91% | 90% |
+| Data Analyst, Bangalore | title keywords | 134 | 58% | 100% | 75% |
+| Software Engineer, Austin | LLM screen | 185 | 99% | 99% | 99% |
+| Software Engineer, Austin | title keywords | 185 | 90% | 100% | 90% |
+| **All** | **LLM screen** | 319 | **95%** | **98%** | **95%** |
+| All | title keywords | 319 | 80% | 100% | 84% |
+
+Leaving out the borderline postings, the LLM screen scores 99% precision and 100% recall (288 postings).
+Most remaining disagreements are borderline titles such as Power BI Developer or Data Science Analyst.
+Caveat: the screening prompt's examples (managers are adjacent, AI-trainer gigs are off-target)
+were added after looking at these same postings, so the numbers are optimistic; a held-out set is the next step.
+
 ### Requirement checklist
 
 | Requirement | Where |
 |---|---|
 | `StateGraph` with typed state | `talent_scout/state.py` (`ScoutState`, field-by-field comments), `graph.py` |
 | Pause with `interrupt()`, resume with `Command(resume=...)` | `nodes.clarify`, `runner.run_scout`, `web.py` |
-| Checkpointer | `MemorySaver` in `graph.build_graph` |
+| Checkpointer | `SqliteSaver` for the web app (`graph.sqlite_checkpointer`, paused runs survive a restart), `MemorySaver` for the CLI |
 | Conditional edges for both decisions | `route_after_intake`, `route_after_fetch` |
 | Jobs API as a `@tool` bound to the model | `jobs_api.search_jobs`, `nodes.fetch` (`bind_tools`) |
 | Structured output via Pydantic | `schemas.py`, `llm.structured` (`with_structured_output`) |
@@ -209,10 +241,13 @@ tests/           offline tests for the graph, processing, API client and web UI
   period) can be misread. Currency conversion uses fixed approximate rates.
 - **Relevance depends on the model's judgement.** Every posting is screened by the LLM
   (relevant / adjacent / off-target); the fast title-keyword match is only used to decide
-  whether to broaden the search and as a fallback. The screening is not yet checked against a
-  labelled set.
+  whether to broaden the search and as a fallback. It is measured on 319 labelled postings
+  (95% accuracy, above), but those labels were drafted by Claude, and the set is small and the
+  same one the prompt was refined on. Verdicts on borderline titles vary a little between runs.
 - **Hiring outlook reflects demand only.** Adzuna has postings (demand), not candidate supply,
-  so the outlook is the LLM's reading of demand signals against a rubric. Every brief says so.
-- **Paused runs live in memory** (`MemorySaver`): restarting the web server loses paused runs.
-  A `SqliteSaver` would make them durable.
+  so the outlook is the LLM's reading of demand signals and ad age against a rubric. Every brief says so.
+- **Number checks cover numbers, not wording.** A claim like "demand is high" is not verified.
+- **Checkpoints on the free host are not permanent.** The web app checkpoints to SQLite, so a
+  paused run survives a process restart (tested). On Render's free tier the disk is wiped on
+  redeploy or sleep, so a paused run there can still be lost; a hosted Postgres checkpointer would fix that.
 - Seniority and work mode are captured but only used in planning, not as hard filters.

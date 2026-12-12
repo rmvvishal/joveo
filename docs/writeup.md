@@ -40,8 +40,8 @@ spec's 200 threshold because smaller batches gave more reliable structured outpu
 ## Human-in-the-loop
 
 `intake` decides whether the request is clear. If not, the graph routes to `clarify`, which
-calls `interrupt({"type": "clarify", "questions": [...]})`. The `MemorySaver` checkpointer
-saves the state and `invoke` returns with the questions. The caller (CLI or web UI)
+calls `interrupt({"type": "clarify", "questions": [...]})`. The checkpointer (`SqliteSaver` in
+the web app, so a paused run survives a restart; `MemorySaver` in the CLI) saves the state and `invoke` returns with the questions. The caller (CLI or web UI)
 shows them, then calls `graph.invoke(Command(resume=answers), config)` with the **same
 `thread_id`**. LangGraph re-enters `clarify`, `interrupt` now returns the answers, they are
 appended to state, and the graph loops back to `intake`, which re-assesses using the Q&A.
@@ -54,9 +54,10 @@ in a LangGraph Store (`SqliteStore`) and used to fill gaps in later runs.
 ## Failure modes (honest)
 
 - **Relevance relies on the model.** The LLM screens every posting as relevant, adjacent or
-  off-target, which removes neighbours such as "Business Analyst" in a data-analyst search. But
-  that judgement has not been measured against a labelled set, and the cheap title-keyword match
-  that decides whether to broaden can still under- or over-count.
+  off-target. On 319 labelled postings it is right 95% of the time (precision 95%, recall 98%),
+  against 84% for the old title-keyword match, which kept every "Business Analyst" in a
+  data-analyst search. The labels were drafted by Claude, and the prompt was refined on the same
+  postings, so the figure is optimistic. The keyword match still decides whether to broaden.
 - **Salary bands from thin data.** Disclosure is often low. Bands from fewer than 5 salaries are
   withheld, and Low-confidence bands are marked indicative only, but even a Medium band may not
   represent the whole market.
@@ -66,21 +67,25 @@ in a LangGraph Store (`SqliteStore`) and used to fill gaps in later runs.
   insights are often Medium/Low.
 - **Skills from truncated text.** Adzuna returns ~500 characters of each description, so
   skills mentioned later are missed and counts are lower bounds.
-- **Hiring outlook is a judgement.** Adzuna shows demand, not candidate supply. The outlook
-  label is the LLM's reading of the evidence against a rubric, and it can be wrong for roles
+- **Hiring outlook is a judgement.** Adzuna shows demand, not candidate supply, and no free
+  source covers supply. The outlook uses demand plus ad age (ads still open after 21+ days) as a
+  fill-difficulty proxy, and every brief says supply is not measured. It can be wrong for roles
   where supply is the real constraint.
+- **Model text is checked for numbers only.** Every number the model writes must match the
+  evidence, or the text is replaced by the computed fact. Wording without numbers is not checked.
 - **Clarification depends on the model.** The model sometimes asks about things it could
   default (seniority) or accepts a broad region without asking. Code catches missing role and
   unsupported country, but not every judgement call.
-- **Paused runs are in memory.** Restarting the web server loses paused runs.
+- **Free-tier disk is temporary.** Paused web runs survive a process restart, but Render's
+  free tier wipes the disk on redeploy or sleep.
 
 ## What's next
 
-1. Measure the relevance screening against a small labelled set of postings, and use its
-   verdicts (not only title keywords) to decide when to broaden.
+1. Grow the relevance benchmark with person-reviewed labels and a held-out set, and use the
+   model's verdicts (not only title keywords) to decide when to broaden.
 2. Fetch full descriptions (or a second source) for better skill coverage.
-3. Durable checkpoints (`SqliteSaver`/Postgres) and a deployed web app.
-4. Supply-side signals (e.g. candidate counts or historical posting duration) to ground the
-   hiring outlook, and trend over time by comparing runs.
+3. A hosted Postgres checkpointer, so paused runs survive redeploys too.
+4. A real supply source (e.g. LinkedIn Talent Insights or a resume database) behind the
+   outlook, and trends over time by comparing runs.
 5. An evaluation set of requests with expected clarifications and sanity bounds on outputs,
    run in CI against recorded API responses.

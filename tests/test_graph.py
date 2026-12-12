@@ -216,3 +216,14 @@ def test_paused_run_survives_a_restart_with_sqlite_checkpoints(fake_llm, fake_jo
     result = second.invoke(Command(resume=["Software", "Austin"]), cfg)
     assert result["brief"].run_notes.answers_given == ["Software", "Austin"]
     assert any(e.id == "ad_age" for e in result["stats"].evidence)
+
+
+def test_remembered_currency_does_not_leak_into_another_country(fake_llm, fake_jobs):
+    llm_ = fake_llm(clear=True)
+    llm_.currency = "USD"  # e.g. copied from preferences saved by an earlier US run
+    fake_jobs(per_call=60)
+    result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
+    assert result["request"].currency == "INR" and result["stats"].currency == "INR"
+    llm_.currency = "USD"
+    result = build_graph().invoke(initial_state("Data Analyst, Bangalore, pay in USD"), _cfg())
+    assert result["stats"].currency == "USD"  # asked for explicitly: kept
