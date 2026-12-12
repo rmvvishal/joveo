@@ -1,12 +1,12 @@
 {
   "role": "Data Analyst",
   "location": "Bangalore",
-  "summary": "The Bangalore market for Data Analyst features a moderate volume of postings spread across numerous distinct employers. Pay transparency is very low, making it difficult to benchmark compensation accurately without further validation.",
+  "summary": "The Bangalore Data Analyst market shows steady activity with 58 relevant postings analysed from 51 distinct employers. Pay transparency remains low with only 10% of postings disclosing salary information.",
   "insights": [
     {
-      "statement": "There is a solid base of demand with 53 relevant postings analysed out of 134 fetched.",
+      "statement": "There is moderate market demand with 58 relevant postings analysed from 134 fetched after de-duplication.",
       "confidence": "High",
-      "supporting_postings": 53,
+      "supporting_postings": 58,
       "evidence_id": "volume",
       "posting_ids": [
         "5969568911",
@@ -43,7 +43,6 @@
         "5963463980",
         "5988869388",
         "5993508417",
-        "5996926719",
         "5993596793",
         "5972595057",
         "5987835937",
@@ -51,17 +50,23 @@
         "5989786317",
         "5993356835",
         "5996255177",
-        "5988271203",
         "5984919007",
-        "5965395340",
         "5994272064",
         "5998119869",
-        "5979867013",
+        "5989225267",
+        "5989815714",
+        "5990446853",
         "5964769841",
+        "5978634946",
         "5966103129",
         "5992075787",
+        "5962471661",
+        "5989790458",
         "5999938052",
-        "5998138358"
+        "5998138358",
+        "5982726002",
+        "5977346120",
+        "5974067219"
       ],
       "sources": [
         {
@@ -85,9 +90,9 @@
       ]
     },
     {
-      "statement": "Hiring momentum is active, with 20 of 53 postings (38%) posted in the last 7 days.",
+      "statement": "Hiring momentum is steady, as 20 of 58 postings were posted in the last 7 days.",
       "confidence": "High",
-      "supporting_postings": 53,
+      "supporting_postings": 58,
       "evidence_id": "recency",
       "posting_ids": [
         "6000805227",
@@ -101,12 +106,12 @@
         "5990723811",
         "6000805333",
         "5993508417",
-        "5996926719",
         "5993596793",
         "5993356835",
         "5996255177",
         "5994272064",
         "5998119869",
+        "5990446853",
         "5992075787",
         "5999938052",
         "5998138358"
@@ -133,9 +138,9 @@
       ]
     },
     {
-      "statement": "The market is decentralized with 47 distinct employers, and the top 5 holding 11 of 53 postings (21%).",
+      "statement": "The market is distributed across 51 distinct employers, with the top 5 holding 11 of 58 postings.",
       "confidence": "High",
-      "supporting_postings": 53,
+      "supporting_postings": 58,
       "evidence_id": "employers",
       "posting_ids": [
         "5969568911",
@@ -146,9 +151,9 @@
         "5964494066",
         "5963084588",
         "5988869388",
+        "5986479610",
         "5993356835",
-        "5984919007",
-        "5998138358"
+        "5978634946"
       ],
       "sources": [
         {
@@ -172,16 +177,17 @@
       ]
     },
     {
-      "statement": "Pay disclosure is very scarce, as only 5 of 53 postings (9%) disclose pay.",
+      "statement": "Pay transparency is low, with only 6 of 58 postings disclosing pay.",
       "confidence": "High",
-      "supporting_postings": 53,
+      "supporting_postings": 58,
       "evidence_id": "pay_disclosure",
       "posting_ids": [
         "5987233012",
         "5997996462",
         "5964494066",
         "5963084588",
-        "5993596793"
+        "5993596793",
+        "5974067219"
       ],
       "sources": [
         {
@@ -205,82 +211,108 @@
       ]
     },
     {
-      "statement": "SQL is the foundational technical requirement, requested in 6 of 53 postings (11%).",
+      "statement": "The sample is small, but the annual pay median is INR 15.2 lakh with a middle 50% of INR 11.0 lakh to INR 20.9 lakh from 6 postings.",
       "confidence": "Low",
       "supporting_postings": 6,
-      "evidence_id": "skill_1",
+      "evidence_id": "salary",
       "posting_ids": [
-        "5979867013",
-        "5983734064",
+        "5987233012",
+        "5997996462",
+        "5964494066",
+        "5963084588",
         "5993596793",
-        "5996767200",
-        "5998119869",
-        "6000805227"
+        "5974067219"
       ],
       "sources": [
         {
-          "id": "5979867013",
-          "title": "Lead Data Management Analyst(UR Regulatory Reporting) - R01571480",
-          "company": "Brillio",
-          "url": "https://www.adzuna.in/details/5979867013?utm_medium=api&utm_source=e209453e"
+          "id": "5987233012",
+          "title": "Sr. Data Analyst",
+          "company": "Time Hack Consulting",
+          "url": "https://www.adzuna.in/details/5987233012?utm_medium=api&utm_source=e209453e"
         },
         {
-          "id": "5983734064",
-          "title": "Data Analyst",
-          "company": "Smiths Detection",
-          "url": "https://www.adzuna.in/details/5983734064?utm_medium=api&utm_source=e209453e"
+          "id": "5997996462",
+          "title": "Senior Data Analyst",
+          "company": "Scripbox",
+          "url": "https://www.adzuna.in/details/5997996462?utm_medium=api&utm_source=e209453e"
         },
         {
-          "id": "5993596793",
-          "title": "Data Operation Analyst",
-          "company": "Acme Services Private Limited",
-          "url": "https://www.adzuna.in/details/5993596793?utm_medium=api&utm_source=e209453e"
+          "id": "5964494066",
+          "title": "Clinical Data Analyst",
+          "company": "HyrHub",
+          "url": "https://www.adzuna.in/details/5964494066?utm_medium=api&utm_source=e209453e"
         }
       ]
     },
     {
-      "statement": "Remote or hybrid work modes are rarely advertised, with 0 of 53 postings (0%) mentioning them.",
-      "confidence": "High",
-      "supporting_postings": 53,
-      "evidence_id": "work_mode",
-      "posting_ids": [],
-      "sources": []
+      "statement": "The sample is small, but Power BI is requested in 6 of 58 postings.",
+      "confidence": "Low",
+      "supporting_postings": 6,
+      "evidence_id": "skill_1",
+      "posting_ids": [
+        "5974067219",
+        "5977346120",
+        "5982726002",
+        "5983734064",
+        "5996767200",
+        "5998138358"
+      ],
+      "sources": [
+        {
+          "id": "5974067219",
+          "title": "Power BI Developer(12 PM â 9 PM)",
+          "company": "Cutshort Lightning",
+          "url": "https://www.adzuna.in/details/5974067219?utm_medium=api&utm_source=e209453e"
+        },
+        {
+          "id": "5977346120",
+          "title": "Power BI Developer",
+          "company": "CAI",
+          "url": "https://www.adzuna.in/details/5977346120?utm_medium=api&utm_source=e209453e"
+        },
+        {
+          "id": "5982726002",
+          "title": "Senior Power BI Developer (On Contract)",
+          "company": "Westernacher Consulting",
+          "url": "https://www.adzuna.in/details/5982726002?utm_medium=api&utm_source=e209453e"
+        }
+      ]
     }
   ],
   "recommendations": {
     "job_title": "Data Analyst",
-    "title_rationale": "Data Analyst is the most common title with 13 postings.",
+    "title_rationale": "Data Analyst is the most common title appearing 13 times in the postings.",
     "salary_band": {
       "currency": "INR",
       "period": "year",
       "low": 1100000.0,
-      "high": 1775000.0,
-      "median": 1450000.0,
-      "based_on_postings": 5,
+      "high": 2087500.0,
+      "median": 1525000.0,
+      "based_on_postings": 6,
       "confidence": "Low",
       "status": "indicative",
-      "rationale": "Indicative only (Low confidence, 5 disclosed salaries): validate with another source before sharing with the client. Pay data is indicative only and needs validation because it is drawn from only 5 postings with usable disclosed pay."
+      "rationale": "Indicative only (Low confidence, 6 disclosed salaries): validate with another source before sharing with the client. Pay data is thin based on only 6 disclosures, so the salary band is indicative and needs validation."
     },
     "lead_skills": [
-      "SQL",
       "Power BI",
+      "SQL",
       "Python",
+      "Planview",
       "PySpark",
-      "AWS",
-      "Data analysis"
+      "AWS"
     ]
   },
   "hiring_outlook": {
     "label": "Competitive",
-    "reason": "High demand is shown by 53 postings from 47 distinct employers, with 38% posted in the last 7 days."
+    "reason": "High employer demand is evident from 58 postings across 51 distinct employers, with 20 posted in the last 7 days."
   },
   "outlook_basis": "Based on advertised demand only (posting volume, recency, employer spread, pay). Candidate supply is not measured, so scarcity is inferred, not observed.",
   "run_notes": {
     "questions_asked": [],
     "answers_given": [],
     "postings_fetched": 134,
-    "postings_relevant": 53,
-    "postings_analysed": 53,
+    "postings_relevant": 58,
+    "postings_analysed": 58,
     "search_queries": [
       "data analyst | Bangalore | 30d",
       "business data analyst | Bangalore | 30d",
@@ -290,8 +322,9 @@
     "api_calls": 0,
     "api_cache_hits": 4,
     "assumptions": [
-      "Assumed 'Bangalore' refers to Bengaluru, India (country code 'in').",
-      "Defaulted currency to country standard (INR) rather than the saved preference USD."
+      "Assumed 'Bangalore' refers to the Bengaluru metropolitan area",
+      "Assumed country code 'in' based on the location Bangalore",
+      "Assumed currency INR as the standard currency for India, overriding user's global USD preference"
     ],
     "warnings": [
       "Replayed the recorded searches from the local cache (no new API calls)."
