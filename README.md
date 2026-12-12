@@ -1,0 +1,173 @@
+# Talent Market Scout Agent
+
+A human-in-the-loop agent, built with **LangGraph** and **LangChain**, that turns a hiring
+request such as *"Data Analyst, Bangalore"* into an evidence-backed talent market brief:
+how many jobs are open, what they pay, which skills employers want, and how hard the role
+will be to hire. It asks clarifying questions when the request is ambiguous, fetches real
+postings from the [Adzuna](https://developer.adzuna.com) jobs API through tool calling, and
+writes a structured brief (JSON + Markdown) in which every number is computed from those postings.
+
+```
+python -m talent_scout "Engineer, Texas"
+
+The agent needs a bit more detail:
+  ? Which kind of engineer: software, civil, mechanical, or something else?
+    > software
+  ? All of Texas, or one city such as Austin, Dallas or Houston?
+    > Austin
+... # Talent Market Brief: Software Engineer, Austin
+```
+
+## How it works
+
+```mermaid
+graph TD
+  START([start]) --> intake
+  intake -- clear --> plan
+  intake -- ambiguous --> clarify["clarify ⏸ interrupt()"]
+  clarify -- "Command(resume=answers)" --> intake
+  plan -- review on --> review_plan["review_plan ⏸ interrupt()"]
+  plan -- review off --> fetch
+  review_plan --> fetch
+  fetch -- enough postings --> prepare_analysis
+  fetch -- "too few (≤2 retries)" --> broaden
+  broaden --> fetch
+  prepare_analysis -. "Send() per batch" .-> analyse_batch
+  analyse_batch --> merge_analysis
+  merge_analysis --> write_brief --> END([end])
+```
+
+| Node | What it does |
+|---|---|
+| `intake` | LLM normalises the request into a `HiringRequest` (role, location, country, seniority, work mode, currency) and decides `is_clear`. Code double-checks role and country. |
+| `clarify` | **Pause.** `interrupt()` shows 1-3 questions; the run is checkpointed and resumes with `Command(resume=answers)` on the same `thread_id`. Loops back to `intake` (max 2 rounds; after that it continues with recorded assumptions). |
+| `plan` | LLM drafts a `SearchPlan`: title variants, relevance keywords, date range, target count. |
+| `review_plan` | Optional second pause: approve or edit the plan (`--review-plan`). |
+| `fetch` | The model, with the `search_jobs` `@tool` bound, decides which searches to run (titles, pages). Results are deduplicated by Adzuna id and by title+company+location. |
+| `broaden` | If relevant postings < `MIN_POSTINGS`: attempt 1 widens the date range and adds adjacent titles, attempt 2 widens to the whole country. At most twice, then continue and say so. |
+| `prepare_analysis` → `analyse_batch` | Postings are split into batches of `BATCH_SIZE` (50) and analysed **in parallel** with LangGraph's `Send` API. The LLM extracts canonical skills and any stated pay period per posting. |
+| `merge_analysis` | Plain Python computes all statistics: volume, recency, top employers, salary median and middle 50%, pay disclosure, skill counts (once per posting, with variants such as Postgres/PostgreSQL merged). Each fact becomes an *evidence item* with a posting count and confidence. |
+| `write_brief` | LLM writes a `BriefDraft` (Pydantic structured output) that must cite evidence ids. Code then attaches the numbers and confidence tags, drops anything that cites unknown evidence, and renders Markdown. |
+
+**Why numbers are computed in code, not by the LLM:** the brief must be traceable. The LLM
+only chooses which evidence to highlight and how to phrase it; posting counts, salary figures
+and confidence levels come from `processing.py`.
+
+**Confidence rules** (set in code, stated in every brief): High ≥ 30 postings behind the fact,
+Medium 10-29, Low < 10. Downgraded one level when the sample covers under 40% of relevant
+postings (e.g. salary disclosed by few ads). A skill seen in fewer than 5 postings is always Low.
+
+### Requirement checklist
+
+| Requirement | Where |
+|---|---|
+| `StateGraph` with typed state | `talent_scout/state.py` (`ScoutState`, field-by-field comments), `graph.py` |
+| Pause with `interrupt()`, resume with `Command(resume=...)` | `nodes.clarify`, `runner.run_scout`, `web.py` |
+| Checkpointer | `MemorySaver` in `graph.build_graph` |
+| Conditional edges for both decisions | `route_after_intake`, `route_after_fetch` |
+| Jobs API as a `@tool` bound to the model | `jobs_api.search_jobs`, `nodes.fetch` (`bind_tools`) |
+| Structured output via Pydantic | `schemas.py`, `llm.structured` (`with_structured_output`) |
+| Good to have: web UI handling the pause | `web.py` + `static/index.html` |
+| Good to have: second pause to approve/edit the plan | `nodes.review_plan` |
+| Good to have: parallel batches with `Send` | `nodes.dispatch_batches` |
+| Good to have: retries + fallback model | `llm.structured` (`with_retry`, `with_fallbacks`) |
+| Stretch: long-term memory Store | `SqliteStore` remembers currency/country per user across runs (`nodes._save_prefs`) |
+
+## Setup (step by step)
+
+You need Python 3.10+ and two free API keys.
+
+1. **Clone and install**
+   ```bash
+   git clone https://github.com/rmvvishal/joveo.git
+   cd joveo
+   python -m venv .venv
+   source .venv/bin/activate        # Windows: .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+2. **Get a Gemini API key (the LLM, free tier):** go to
+   [Google AI Studio](https://aistudio.google.com/apikey), sign in with a Google account,
+   click **Create API key**, copy it.
+3. **Get Adzuna keys (the jobs data, free):** register at
+   [developer.adzuna.com](https://developer.adzuna.com/signup). Your **Application ID** and
+   **Application Key** are shown on the dashboard.
+4. **Create your `.env`:**
+   ```bash
+   cp .env.example .env
+   ```
+   Open `.env` and fill in `GOOGLE_API_KEY`, `ADZUNA_APP_ID` and `ADZUNA_APP_KEY`.
+   `.env` is in `.gitignore`, so it is never committed.
+
+To use Claude or OpenAI instead, set `LLM_MODEL=anthropic:claude-haiku-5-5` (with
+`ANTHROPIC_API_KEY`) or `LLM_MODEL=openai:gpt-5-mini` (with `OPENAI_API_KEY`).
+
+## Run it
+
+**Command line**
+```bash
+python -m talent_scout "Data Analyst, Bangalore"                 # clear: goes straight through
+python -m talent_scout "Engineer, Texas"                          # ambiguous: asks you questions
+python -m talent_scout "Engineer, Texas" --answers "Software" "Austin"   # answers supplied up front
+python -m talent_scout "Nurse, Leeds" --review-plan               # approve/edit the plan first
+python -m talent_scout "Data Analyst, Bangalore" --out samples/my_run    # save brief.json/.md
+```
+Add `-v` to see what each node is doing.
+
+**Web UI**
+```bash
+uvicorn talent_scout.web:app --reload
+```
+Open http://localhost:8000, type a request; clarifying questions and the plan review appear as forms.
+
+**Tests** (offline, with a fake LLM and fake jobs API; no keys needed)
+```bash
+pytest -q
+```
+
+**Regenerate the sample runs:** `./scripts/make_samples.sh`
+
+## Repository layout
+
+```
+talent_scout/
+  state.py       typed graph state (ScoutState)
+  schemas.py     Pydantic models: LLM outputs, postings, stats, the brief
+  graph.py       the StateGraph wiring
+  nodes.py       node functions and routing functions
+  prompts.py     all prompts
+  jobs_api.py    Adzuna client (retries/backoff) and the search_jobs tool
+  processing.py  dedupe, relevance, salary normalisation, skill merging, stats, evidence
+  llm.py         provider selection, structured output, retry and fallback
+  render.py      brief -> Markdown
+  runner.py      drives a run through its pauses
+  cli.py, web.py interfaces
+samples/         two sample runs (brief.json, brief.md, transcript.md)
+docs/            one-page write-up and demo walkthrough notes
+tests/           offline tests for the graph, processing, API client and web UI
+```
+
+## Edge cases handled
+
+| Case | Behaviour |
+|---|---|
+| More than 200 postings | Batched (50 per LLM call) and analysed in parallel; pool capped at `MAX_POSTINGS` (400). |
+| Niche role / small location | Broadens up to twice, then continues; the brief warns and confidence drops to Low. |
+| Vague request or vague answers | Asks again once more at most; then proceeds and lists the assumptions in run notes. |
+| Hourly vs annual vs monthly pay, missing pay | Uses the pay period stated in the ad when present, otherwise a magnitude heuristic; normalises to annual; drops implausible values; excludes Adzuna's *predicted* salaries; reports the disclosure share. |
+| API rate limits, timeouts, errors | Exponential backoff on 429/5xx/timeouts; partial pages are kept; tool errors are returned to the graph as text, never raised; if the API is down the run still finishes with an empty-data brief that says so. |
+| LLM malformed output | `with_retry` (3 attempts), optional fallback model; per-batch failures are skipped and reported; brief writer failure falls back to a rule-based brief. |
+
+## Known limitations
+
+- **Coverage is Adzuna's.** Adzuna covers 19 countries; others are not supported. Descriptions
+  from Adzuna are truncated (~500 characters), so skill counts under-count skills mentioned late in an ad.
+- **Salary period heuristic.** When an ad does not state its pay period, the period is guessed
+  from the magnitude (e.g. < USD 150 → hourly). Unusual cases (UK day rates without a stated
+  period) can be misread. Currency conversion uses fixed approximate rates.
+- **Relevance is a title keyword match**, which can let in some off-target titles
+  (e.g. "Business Analyst" for a data-analyst search) or miss creative titles.
+- **Hiring outlook is an LLM judgement** over the evidence (with a rubric), not a model of
+  talent supply; Adzuna has postings (demand), not candidate supply.
+- **Paused runs live in memory** (`MemorySaver`): restarting the web server loses paused runs.
+  A `SqliteSaver` would make them durable.
+- Seniority and work mode are captured but only used in planning, not as hard filters.
