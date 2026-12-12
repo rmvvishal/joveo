@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Talent Market Scout</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 880px; margin: 2rem auto; padding: 0 1rem; color: #1d1d1f; }
+  h1 { font-size: 1.4rem; margin-bottom: .2rem; }
+  .sub { color: #666; margin-top: 0; }
+  form, .card { border: 1px solid #ddd; border-radius: 10px; padding: 1rem; margin: 1rem 0; }
+  input[type=text], textarea { width: 100%; box-sizing: border-box; padding: .5rem; font: inherit; border: 1px solid #ccc; border-radius: 6px; }
+  button { margin-top: .6rem; padding: .5rem 1rem; border: 0; border-radius: 6px; background: #2b59c3; color: #fff; font: inherit; cursor: pointer; }
+  button:disabled { background: #999; }
+  label { display: block; margin: .6rem 0 .2rem; font-weight: 600; }
+  table { border-collapse: collapse; width: 100%; } td, th { border: 1px solid #ddd; padding: .3rem .5rem; text-align: left; }
+  pre { background: #f6f6f6; padding: .6rem; overflow: auto; border-radius: 6px; }
+  .err { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Talent Market Scout</h1>
+<p class="sub">Hiring request in, evidence-backed market brief out. Data: live Adzuna postings.</p>
+
+<form id="start">
+  <label for="req">Hiring request</label>
+  <input id="req" type="text" placeholder="e.g. Data Analyst, Bangalore  or  Engineer, Texas" required>
+  <label><input id="review" type="checkbox"> Let me approve the search plan before fetching</label>
+  <button id="go">Scout the market</button>
+</form>
+<div id="out"></div>
+
+<script>
+let thread = null;
+const out = document.getElementById('out');
+const busy = (msg) => out.innerHTML = `<div class="card">⏳ ${msg} (this can take a minute)</div>`;
+
+async function call(url, body) {
+  const r = await fetch(url, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.detail || r.statusText);
+  return j;
+}
+
+function render(step) {
+  thread = step.thread_id;
+  if (step.status === 'done') { out.innerHTML = `<div class="card">${marked.parse(step.markdown)}</div>`
+      + `<details><summary>JSON</summary><pre>${JSON.stringify(step.brief, null, 2)}</pre></details>`; return; }
+  const it = step.interrupt;
+  if (it.type === 'clarify') {
+    out.innerHTML = `<form class="card" id="ans"><b>A few quick questions before I search:</b>`
+      + it.questions.map((q, i) => `<label>${q}</label><input type="text" name="a${i}">`).join('')
+      + `<button>Continue</button></form>`;
+    document.getElementById('ans').onsubmit = (e) => { e.preventDefault();
+      const vals = it.questions.map((_, i) => e.target[`a${i}`].value);
+      resume(vals); };
+  } else if (it.type === 'review_plan') {
+    out.innerHTML = `<form class="card" id="plan"><b>Proposed search plan</b> (edit the JSON or approve as is)`
+      + `<textarea name="p" rows="12">${JSON.stringify(it.plan, null, 2)}</textarea><button>Approve and fetch</button></form>`;
+    document.getElementById('plan').onsubmit = (e) => { e.preventDefault();
+      let v = true; try { v = JSON.parse(e.target.p.value); } catch (_) {}
+      resume(v); };
+  }
+}
+
+async function resume(value) {
+  busy('Resuming');
+  try { render(await call(`/api/runs/${thread}/resume`, {value})); }
+  catch (e) { out.innerHTML = `<p class="err">${e.message}</p>`; }
+}
+
+document.getElementById('start').onsubmit = async (e) => {
+  e.preventDefault(); busy('Scouting');
+  try { render(await call('/api/runs', {request: document.getElementById('req').value,
+                                         review_plan: document.getElementById('review').checked})); }
+  catch (err) { out.innerHTML = `<p class="err">${err.message}</p>`; }
+};
+</script>
+</body>
+</html>
