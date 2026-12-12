@@ -346,7 +346,10 @@ def build_evidence(s: MarketStats, ids: Optional[dict] = None) -> list[EvidenceI
             id="titles", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("titles", []),
             fact="Most common titles: " + ", ".join(f"'{t}' ({c})" for t, c in s.top_titles[:3]) + "."))
     ev.append(EvidenceItem(
-        id="work_mode", n_postings=n, confidence=confidence_for(n), posting_ids=ids.get("remote", []),
+        # Like a skill, this counts mentions; Adzuna's ~500-character snippets undercount them.
+        id="work_mode", n_postings=s.remote_mentions, confidence=confidence_for(s.remote_mentions),
+        posting_ids=ids.get("remote", []),
         fact=f"{s.remote_mentions} of {n} postings ({_pct(s.remote_mentions / n)}) mention remote, "
-             f"hybrid or work-from-home."))
+             f"hybrid or work-from-home in the ad text Adzuna returns (about 500 characters per ad, "
+             f"so this undercounts)."))
     return ev

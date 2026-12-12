@@ -174,7 +174,7 @@ def test_skill_confidence_follows_mentions_and_insights_cite_postings(fake_llm, 
     fake_jobs(per_call=60)
     result = build_graph().invoke(initial_state("Data Analyst, Bangalore"), _cfg())
     for e in result["stats"].evidence:
-        if e.id.startswith("skill_"):
+        if e.id.startswith("skill_") or e.id == "work_mode":  # both count mentions
             assert e.n_postings == len(e.posting_ids)
             assert e.confidence == ("High" if e.n_postings >= 30 else "Medium" if e.n_postings >= 10 else "Low")
     ins = next(i for i in result["brief"].insights if i.evidence_id == "skill_1")

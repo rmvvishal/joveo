@@ -93,4 +93,6 @@ Write:
     (e.g. high volume, many distinct employers, a large share posted in the last 7 days).
   * Hard to fill - scarce talent or high demand; expect long time-to-hire or premium pay
     (e.g. specialised skill mix, high pay, or very few postings for a niche profile).
-Be specific and plain. If evidence is thin, say so rather than overstating."""
+Be specific and plain. If evidence is thin, say so rather than overstating.
+Match each insight's wording to its evidence item's confidence: for a Low item, say the
+sample is small and avoid strong words such as "foundational", "most" or "clearly"."""
